@@ -32,9 +32,11 @@ function getAllowedAdmins(): string[] {
 }
 
 export async function GET() {
+  // Keep cookies() outside try/catch so Next.js 16 cacheComponents detects dynamic mode cleanly
+  const cookieStore = await cookies();
+
   try {
     const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig();
-    const cookieStore = await cookies();
 
     const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
       cookies: {

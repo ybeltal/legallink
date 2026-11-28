@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -174,14 +174,13 @@ function getContextualCopy(pathname: string, language: 'en' | 'am') {
   };
 }
 
-export default function AuthActionGate() {
+function AuthActionGateInner() {
   const rawPathname = usePathname();
   const pathname = normalizePath(rawPathname);
   const router = useRouter();
   const { language } = useLanguage();
   const supabase = createClient();
 
-  // Fail-closed: treat visitor as guest until Supabase confirms a real session
   const [authChecked, setAuthChecked] = useState<boolean>(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
 
@@ -191,7 +190,6 @@ export default function AuthActionGate() {
   const [targetRole, setTargetRole] = useState<'client' | 'advocate'>('client');
   const [googleLoading, setGoogleLoading] = useState<boolean>(false);
 
-  // 1. Live Supabase Auth Verification (clears stale UI cookies if no real session exists)
   useEffect(() => {
     let active = true;
 
@@ -239,7 +237,6 @@ export default function AuthActionGate() {
     };
   }, [pathname]);
 
-  // 2. Immediately hard-lock deep URLs for guests
   useEffect(() => {
     if (isAuthenticated || isAlwaysOpenPath(pathname)) {
       setModalOpen(false);
@@ -272,7 +269,6 @@ export default function AuthActionGate() {
     [pathname]
   );
 
-  // 3. Zero-Delay Global Capture Listener on Preview Routes
   useEffect(() => {
     if (isAuthenticated) return;
     if (!PREVIEW_GATED_ROUTES.has(pathname)) return;
@@ -303,7 +299,6 @@ export default function AuthActionGate() {
         const href = anchor.getAttribute('href') || '';
         const cleanPath = normalizePath(href.split('?')[0].split('#')[0]);
 
-        // Only allow pure links back to open pages (Home, About, Login, Signup, Terms, Privacy)
         if (
           href.startsWith('#') ||
           href.startsWith('mailto:') ||
@@ -407,7 +402,6 @@ export default function AuthActionGate() {
 
   return (
     <>
-      {/* Shield direct deep URLs while session check runs */}
       {showDeepLockShield && (
         <div
           data-auth-exempt="true"
@@ -417,7 +411,6 @@ export default function AuthActionGate() {
         </div>
       )}
 
-      {/* Subtle Floating Preview Pill so guests clearly see login is required to start */}
       {showPreviewPill && (
         <div
           data-auth-exempt="true"
@@ -444,7 +437,6 @@ export default function AuthActionGate() {
         </div>
       )}
 
-      {/* Sleek Sky-Azure Mandatory Login Modal */}
       {modalOpen && (
         <div
           data-auth-exempt="true"
@@ -607,5 +599,13 @@ export default function AuthActionGate() {
         </div>
       )}
     </>
+  );
+}
+
+export default function AuthActionGate() {
+  return (
+    <Suspense fallback={null}>
+      <AuthActionGateInner />
+    </Suspense>
   );
 }
