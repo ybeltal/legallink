@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import {
   Calendar,
@@ -224,6 +224,8 @@ const DARS_CHECKLISTS = [
   },
 ];
 
+const DEFAULT_GREG_DATE = '2026-11-28';
+
 export default function LegalToolsPage() {
   const { language } = useLanguage();
 
@@ -231,40 +233,47 @@ export default function LegalToolsPage() {
     'deadlines'
   );
 
-  // 1. Legal Deadline Calculator State
+  // Static build-safe defaults; hydrated to live today inside useEffect
+  const [todayIso, setTodayIso] = useState<string>(DEFAULT_GREG_DATE);
   const [selectedRuleId, setSelectedRuleId] = useState<string>(STATUTORY_DEADLINES[0].id);
-  const [triggerDateStr, setTriggerDateStr] = useState<string>(() =>
-    formatGregorianInput(new Date())
-  );
+  const [triggerDateStr, setTriggerDateStr] = useState<string>(DEFAULT_GREG_DATE);
 
-  // 2. Calendar Converter State
-  const [gregInput, setGregInput] = useState<string>(() => formatGregorianInput(new Date()));
-  const initialEth = useMemo(() => {
-    const now = new Date();
-    return jdnToEthiopian(
-      gregorianToJdn(now.getFullYear(), now.getMonth() + 1, now.getDate())
-    );
-  }, []);
-  const [ethYear, setEthYear] = useState<number>(initialEth.year);
-  const [ethMonth, setEthMonth] = useState<number>(initialEth.month);
-  const [ethDay, setEthDay] = useState<number>(initialEth.day);
+  const [gregInput, setGregInput] = useState<string>(DEFAULT_GREG_DATE);
+  const [ethYear, setEthYear] = useState<number>(2019);
+  const [ethMonth, setEthMonth] = useState<number>(3);
+  const [ethDay, setEthDay] = useState<number>(19);
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
 
-  // 3. Severance Calculator State
   const [monthlySalary, setMonthlySalary] = useState<number>(18000);
   const [yearsOfService, setYearsOfService] = useState<number>(3);
   const [extraMonths, setExtraMonths] = useState<number>(0);
   const [isUnlawfulTermination, setIsUnlawfulTermination] = useState<boolean>(false);
 
-  // Compute Deadline Result
+  // Sync to visitor's actual current date on client mount (Next.js 16 cacheComponents safe)
+  useEffect(() => {
+    const now = new Date();
+    const formatted = formatGregorianInput(now);
+    const ethNow = jdnToEthiopian(
+      gregorianToJdn(now.getFullYear(), now.getMonth() + 1, now.getDate())
+    );
+    setTodayIso(formatted);
+    setTriggerDateStr(formatted);
+    setGregInput(formatted);
+    setEthYear(ethNow.year);
+    setEthMonth(ethNow.month);
+    setEthDay(ethNow.day);
+  }, []);
+
+  // Compute Deadline Result using deterministic date parts (no bare `new Date()`)
   const deadlineResult = useMemo(() => {
     const rule =
       STATUTORY_DEADLINES.find((r) => r.id === selectedRuleId) || STATUTORY_DEADLINES[0];
     const parts = triggerDateStr.split('-').map(Number);
-    if (parts.length !== 3 || parts.some(isNaN)) return null;
+    const todayParts = todayIso.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN) || todayParts.length !== 3) return null;
 
     const startDate = new Date(parts[0], parts[1] - 1, parts[2]);
-    const dueDate = new Date(startDate.getTime());
+    const dueDate = new Date(parts[0], parts[1] - 1, parts[2]);
 
     if (rule.months) {
       dueDate.setMonth(dueDate.getMonth() + rule.months);
@@ -272,20 +281,18 @@ export default function LegalToolsPage() {
       dueDate.setDate(dueDate.getDate() + rule.days);
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    dueDate.setHours(0, 0, 0, 0);
-
-    const diffDays = Math.round(
-      (dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+    const todayJdn = gregorianToJdn(todayParts[0], todayParts[1], todayParts[2]);
+    const dueJdn = gregorianToJdn(
+      dueDate.getFullYear(),
+      dueDate.getMonth() + 1,
+      dueDate.getDate()
     );
+    const diffDays = dueJdn - todayJdn;
 
     const startEth = jdnToEthiopian(
       gregorianToJdn(startDate.getFullYear(), startDate.getMonth() + 1, startDate.getDate())
     );
-    const dueEth = jdnToEthiopian(
-      gregorianToJdn(dueDate.getFullYear(), dueDate.getMonth() + 1, dueDate.getDate())
-    );
+    const dueEth = jdnToEthiopian(dueJdn);
 
     return {
       rule,
@@ -295,7 +302,7 @@ export default function LegalToolsPage() {
       dueEthLabel: formatEthLabel(dueEth),
       diffDays,
     };
-  }, [selectedRuleId, triggerDateStr]);
+  }, [selectedRuleId, triggerDateStr, todayIso]);
 
   // Compute Gregorian -> Ethiopian
   const gregToEthResult = useMemo(() => {
@@ -347,7 +354,6 @@ export default function LegalToolsPage() {
     const twelveMonthCap = salary * 12;
     const wasCapped = rawSeverance > twelveMonthCap;
     const cappedSeverance = Math.min(rawSeverance, twelveMonthCap);
-    // Art. 43(4): Up to 180 days (6 months) compensation for unlawful termination
     const unlawfulComp = isUnlawfulTermination ? salary * 6 : 0;
 
     return {
@@ -371,10 +377,12 @@ export default function LegalToolsPage() {
 
   const resetToToday = () => {
     const now = new Date();
-    setGregInput(formatGregorianInput(now));
+    const formatted = formatGregorianInput(now);
     const ethNow = jdnToEthiopian(
       gregorianToJdn(now.getFullYear(), now.getMonth() + 1, now.getDate())
     );
+    setTodayIso(formatted);
+    setGregInput(formatted);
     setEthYear(ethNow.year);
     setEthMonth(ethNow.month);
     setEthDay(ethNow.day);
@@ -611,7 +619,6 @@ export default function LegalToolsPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Gregorian -> Ethiopian */}
               <SpotlightCard className="p-7 rounded-3xl space-y-5 text-xs">
                 <div className="flex items-center gap-2 relative z-10">
                   <div className="w-9 h-9 rounded-xl bg-[#EEF3FB] text-[#3B66B8] flex items-center justify-center">
@@ -664,13 +671,14 @@ export default function LegalToolsPage() {
                       Numeric: {String(gregToEthResult.eth.day).padStart(2, '0')}/
                       {String(gregToEthResult.eth.month).padStart(2, '0')}/
                       {gregToEthResult.eth.year} E.C. •{' '}
-                      {gregToEthResult.isLeap ? 'Leap Year (Pagume = 6 days)' : 'Standard Year (Pagume = 5 days)'}
+                      {gregToEthResult.isLeap
+                        ? 'Leap Year (Pagume = 6 days)'
+                        : 'Standard Year (Pagume = 5 days)'}
                     </span>
                   </div>
                 )}
               </SpotlightCard>
 
-              {/* Ethiopian -> Gregorian */}
               <SpotlightCard className="p-7 rounded-3xl space-y-5 text-xs">
                 <div className="flex items-center gap-2 relative z-10">
                   <div className="w-9 h-9 rounded-xl bg-[#182235] text-amber-400 flex items-center justify-center">
@@ -680,7 +688,9 @@ export default function LegalToolsPage() {
                     <h3 className="text-base font-black text-[#182235]">
                       Ethiopian (ዓ.ም) → Gregorian
                     </h3>
-                    <span className="text-[11px] text-slate-500">Convert court summons or contract dates</span>
+                    <span className="text-[11px] text-slate-500">
+                      Convert court summons or contract dates
+                    </span>
                   </div>
                 </div>
 
@@ -793,13 +803,17 @@ export default function LegalToolsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-[#182235] mb-1">Additional Months (0–11)</label>
+                  <label className="block font-bold text-[#182235] mb-1">
+                    Additional Months (0–11)
+                  </label>
                   <input
                     type="number"
                     min={0}
                     max={11}
                     value={extraMonths}
-                    onChange={(e) => setExtraMonths(Math.min(11, Math.max(0, Number(e.target.value))))}
+                    onChange={(e) =>
+                      setExtraMonths(Math.min(11, Math.max(0, Number(e.target.value))))
+                    }
                     className="w-full p-3 bg-[#F5F7FB] border border-slate-200 rounded-xl font-mono font-bold focus:bg-white focus:outline-none focus:border-[#3B66B8]"
                   />
                 </div>
@@ -907,7 +921,9 @@ export default function LegalToolsPage() {
       <footer className="bg-[#182235] text-slate-400 text-xs mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px]">
           <p>© 2026 LegalLink Ethiopia • info.legallinkethiopia@gmail.com • +251-964-600-737</p>
-          <p>Calculators provide general statutory guidance and do not replace formal legal representation.</p>
+          <p>
+            Calculators provide general statutory guidance and do not replace formal legal representation.
+          </p>
         </div>
       </footer>
     </div>
