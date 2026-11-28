@@ -1,3 +1,4 @@
+﻿import AuthActionGate from '@/components/AuthActionGate';
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
@@ -23,6 +24,7 @@ export default function RootLayout({
         <LanguageProvider>
           <WelcomeBanner />
           {children}
+            <AuthActionGate />
         </LanguageProvider>
       </body>
     </html>
