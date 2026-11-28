@@ -1,250 +1,914 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
-  FileText,
+  Calendar,
+  Clock,
   Calculator,
-  CheckCircle2,
+  FileCheck2,
   ArrowRight,
-  ShieldCheck,
+  ArrowLeftRight,
+  AlertTriangle,
+  CheckCircle2,
   Scale,
+  Copy,
+  RefreshCw,
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
+import {
+  KineticHeadline,
+  SpotlightCard,
+} from '@/components/MotionPrimitives';
+import { useLanguage } from '@/context/LanguageContext';
+
+/* =========================================================================
+   EXACT ETHIOPIAN <-> GREGORIAN CALENDAR ENGINE (JULIAN DAY NUMBER)
+   ========================================================================= */
+const ETH_EPOCH = 1723856;
+
+const ETH_MONTHS = [
+  { num: 1, en: 'Meskerem', am: 'መስከረም' },
+  { num: 2, en: 'Tikimt', am: 'ጥቅምት' },
+  { num: 3, en: 'Hidar', am: 'ኅዳር' },
+  { num: 4, en: 'Tahsas', am: 'ታኅሣሥ' },
+  { num: 5, en: 'Tir', am: 'ጥር' },
+  { num: 6, en: 'Yekatit', am: 'የካቲት' },
+  { num: 7, en: 'Megabit', am: 'መጋቢት' },
+  { num: 8, en: 'Miyazya', am: 'ሚያዝያ' },
+  { num: 9, en: 'Ginbot', am: 'ግንቦት' },
+  { num: 10, en: 'Sene', am: 'ሰኔ' },
+  { num: 11, en: 'Hamle', am: 'ሐምሌ' },
+  { num: 12, en: 'Nehase', am: 'ነሐሴ' },
+  { num: 13, en: 'Pagume', am: 'ጳጉሜን' },
+];
+
+function isEthLeapYear(ethYear: number): boolean {
+  return ((ethYear % 4) + 4) % 4 === 3;
+}
+
+function gregorianToJdn(y: number, m: number, d: number): number {
+  const a = Math.floor((14 - m) / 12);
+  const yAdj = y + 4800 - a;
+  const mAdj = m + 12 * a - 3;
+  return (
+    d +
+    Math.floor((153 * mAdj + 2) / 5) +
+    365 * yAdj +
+    Math.floor(yAdj / 4) -
+    Math.floor(yAdj / 100) +
+    Math.floor(yAdj / 400) -
+    32045
+  );
+}
+
+function jdnToGregorian(jdn: number): { year: number; month: number; day: number } {
+  const a = jdn + 32044;
+  const b = Math.floor((4 * a + 3) / 146097);
+  const c = a - Math.floor((146097 * b) / 4);
+  const d = Math.floor((4 * c + 3) / 1461);
+  const e = c - Math.floor((1461 * d) / 4);
+  const m = Math.floor((5 * e + 2) / 153);
+  const day = e - Math.floor((153 * m + 2) / 5) + 1;
+  const month = m + 3 - 12 * Math.floor(m / 10);
+  const year = 100 * b + d - 4800 + Math.floor(m / 10);
+  return { year, month, day };
+}
+
+function ethiopianToJdn(y: number, m: number, d: number): number {
+  return (
+    ETH_EPOCH +
+    365 +
+    365 * (y - 1) +
+    Math.floor(y / 4) +
+    30 * (m - 1) +
+    d -
+    1
+  );
+}
+
+function jdnToEthiopian(jdn: number): { year: number; month: number; day: number } {
+  const r = (((jdn - ETH_EPOCH) % 1461) + 1461) % 1461;
+  const n = (r % 365) + 365 * Math.floor(r / 1460);
+  const year =
+    4 * Math.floor((jdn - ETH_EPOCH) / 1461) +
+    Math.floor(r / 365) -
+    Math.floor(r / 1460);
+  const month = Math.floor(n / 30) + 1;
+  const day = (n % 30) + 1;
+  return { year, month, day };
+}
+
+function formatEthLabel(eth: { year: number; month: number; day: number }) {
+  const m = ETH_MONTHS[eth.month - 1] || ETH_MONTHS[0];
+  return {
+    en: `${m.en} ${eth.day}, ${eth.year} E.C.`,
+    am: `${m.am} ${eth.day} ቀን ${eth.year} ዓ.ም`,
+  };
+}
+
+function formatGregorianInput(d: Date): string {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+interface StatutoryRule {
+  id: string;
+  title: string;
+  amharicTitle: string;
+  statute: string;
+  days?: number;
+  months?: number;
+  categorySlug: string;
+  note: string;
+}
+
+const STATUTORY_DEADLINES: StatutoryRule[] = [
+  {
+    id: 'labour-dismissal',
+    title: 'Unlawful Termination / Reinstatement Claim',
+    amharicTitle: 'ሕገ-ወጥ የሥራ ስንብት ክስ ማቅረቢያ ጊዜ',
+    statute: 'Labour Proclamation No. 1156/2019 Art. 162(2)',
+    months: 3,
+    categorySlug: 'employment',
+    note: 'Must be filed within 3 months from the date of termination notice.',
+  },
+  {
+    id: 'ex-parte-cancel',
+    title: 'Petition to Cancel Ex-Parte Judgment',
+    amharicTitle: 'በሌለበት የተሰጠ ውሳኔን ለማስነሳት',
+    statute: 'Ethiopian Civil Procedure Code Art. 78(2)',
+    days: 30,
+    categorySlug: 'corporate',
+    note: 'Defendant must apply within 1 month (30 days) of becoming aware of the ex-parte decree.',
+  },
+  {
+    id: 'civil-appeal',
+    title: 'Civil Court Appeal (Memorandum of Appeal)',
+    amharicTitle: 'የፍትሐብሔር ይግባኝ ማቅረቢያ ጊዜ',
+    statute: 'Ethiopian Civil Procedure Code Art. 323(2)',
+    days: 60,
+    categorySlug: 'corporate',
+    note: 'Appeal must be lodged within 60 days from the date judgment is delivered.',
+  },
+  {
+    id: 'cassation-petition',
+    title: 'Federal Supreme Court Cassation Petition',
+    amharicTitle: 'የሰበር አቤቱታ ማቅረቢያ ጊዜ',
+    statute: 'Federal Courts Proclamation No. 1234/2021',
+    days: 90,
+    categorySlug: 'corporate',
+    note: 'Cassation application for fundamental error of law must be filed within 90 days of the final decision.',
+  },
+  {
+    id: 'wage-overtime',
+    title: 'Unpaid Wages, Overtime & Severance Claim',
+    amharicTitle: 'ያልተከፈለ ደመወዝ እና የስንብት ክፍያ ክስ',
+    statute: 'Labour Proclamation No. 1156/2019 Art. 162(3)',
+    months: 6,
+    categorySlug: 'employment',
+    note: 'Claims for wages, overtime, or severance pay prescribe after 6 months from the date they became due.',
+  },
+  {
+    id: 'tax-objection',
+    title: 'Tax Assessment Notice of Objection',
+    amharicTitle: 'የታክስ ውሳኔ ቅሬታ ማቅረቢያ ጊዜ',
+    statute: 'Federal Tax Administration Proc. No. 983/2016 Art. 54',
+    days: 21,
+    categorySlug: 'corporate',
+    note: 'Taxpayer must file a written notice of objection with the Tax Authority within 21 days of receiving the assessment.',
+  },
+];
+
+const DARS_CHECKLISTS = [
+  {
+    id: 'poa',
+    title: 'Power of Attorney (ውክልና)',
+    typicalTime: 'Same Day (Local) / 3–5 Days (Diaspora)',
+    requirements: [
+      'Original Kebele ID, National ID (Fayda), or valid Passport of the Principal (ወካይ)',
+      'Clear photocopy of the Agent’s (ተወካይ) ID or Advocate Bar License',
+      'Two recent passport-size photographs of the Principal',
+      'Typed bilingual or Amharic Power of Attorney specifying exact powers (e.g. parcel/Karta no., bank branch)',
+      'For Diaspora: Embassy/Consulate stamp + Ministry of Foreign Affairs (MoFA) authentication prior to DARS',
+    ],
+    lexDraftHref: '/lexdraft?template=general-special-agency',
+  },
+  {
+    id: 'property-sale',
+    title: 'Immovable Property / House Sale Contract',
+    typicalTime: '1–3 Business Days (after clearance)',
+    requirements: [
+      'Original Title Deed (ካርታ) verified free of bank mortgage or court injunction',
+      'Tax clearance certificate from the Sub-City Revenue Office and Land Administration',
+      'Marriage certificate or Spousal Consent (if property is common matrimonial property under Revised Family Code)',
+      'Valid IDs & TIN certificates of both Seller and Buyer',
+      'Bank transfer receipt / CPO proof of payment matching declared sale value',
+    ],
+    lexDraftHref: '/lexdraft',
+  },
+  {
+    id: 'plc',
+    title: 'PLC Memorandum & Articles of Association',
+    typicalTime: '1–2 Business Days',
+    requirements: [
+      'Trade name reservation approval from the Ministry of Trade & Regional Integration (MoTRI)',
+      'Draft Articles of Association aligned with Commercial Code Proclamation No. 1243/2021',
+      'Blocked bank account slip showing deposited share capital',
+      'Valid IDs/Passports and TINs of all shareholders and the appointed General Manager',
+      'Authenticated office lease agreement or property title deed for business address',
+    ],
+    lexDraftHref: '/lexdraft?template=plc-articles-of-association',
+  },
+];
 
 export default function LegalToolsPage() {
-  const [calcYears, setCalcYears] = useState<number>(3);
-  const [calcSalary, setCalcSalary] = useState<number>(25000);
-  const [severanceResult, setSeveranceResult] = useState<number>(0);
+  const { language } = useLanguage();
 
-  const [darsChecked, setDarsChecked] = useState<Record<string, boolean>>({
-    stamp_receipt: false,
-    fayda_id: true,
-    tin_reg: true,
-    bylaws_signed: false,
-  });
+  const [activeTab, setActiveTab] = useState<'deadlines' | 'calendar' | 'severance' | 'dars'>(
+    'deadlines'
+  );
 
-  useEffect(() => {
-    const safeYears = Math.max(1, Number(calcYears) || 1);
-    const safeSalary = Math.max(0, Number(calcSalary) || 0);
-    const firstYear = safeSalary;
-    const additionalYears = Math.max(0, safeYears - 1) * (safeSalary / 3);
-    setSeveranceResult(Math.round(firstYear + additionalYears));
-  }, [calcYears, calcSalary]);
+  // 1. Legal Deadline Calculator State
+  const [selectedRuleId, setSelectedRuleId] = useState<string>(STATUTORY_DEADLINES[0].id);
+  const [triggerDateStr, setTriggerDateStr] = useState<string>(() =>
+    formatGregorianInput(new Date())
+  );
+
+  // 2. Calendar Converter State
+  const [gregInput, setGregInput] = useState<string>(() => formatGregorianInput(new Date()));
+  const initialEth = useMemo(() => {
+    const now = new Date();
+    return jdnToEthiopian(
+      gregorianToJdn(now.getFullYear(), now.getMonth() + 1, now.getDate())
+    );
+  }, []);
+  const [ethYear, setEthYear] = useState<number>(initialEth.year);
+  const [ethMonth, setEthMonth] = useState<number>(initialEth.month);
+  const [ethDay, setEthDay] = useState<number>(initialEth.day);
+  const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
+
+  // 3. Severance Calculator State
+  const [monthlySalary, setMonthlySalary] = useState<number>(18000);
+  const [yearsOfService, setYearsOfService] = useState<number>(3);
+  const [extraMonths, setExtraMonths] = useState<number>(0);
+  const [isUnlawfulTermination, setIsUnlawfulTermination] = useState<boolean>(false);
+
+  // Compute Deadline Result
+  const deadlineResult = useMemo(() => {
+    const rule =
+      STATUTORY_DEADLINES.find((r) => r.id === selectedRuleId) || STATUTORY_DEADLINES[0];
+    const parts = triggerDateStr.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return null;
+
+    const startDate = new Date(parts[0], parts[1] - 1, parts[2]);
+    const dueDate = new Date(startDate.getTime());
+
+    if (rule.months) {
+      dueDate.setMonth(dueDate.getMonth() + rule.months);
+    } else if (rule.days) {
+      dueDate.setDate(dueDate.getDate() + rule.days);
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    dueDate.setHours(0, 0, 0, 0);
+
+    const diffDays = Math.round(
+      (dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+    );
+
+    const startEth = jdnToEthiopian(
+      gregorianToJdn(startDate.getFullYear(), startDate.getMonth() + 1, startDate.getDate())
+    );
+    const dueEth = jdnToEthiopian(
+      gregorianToJdn(dueDate.getFullYear(), dueDate.getMonth() + 1, dueDate.getDate())
+    );
+
+    return {
+      rule,
+      startDate,
+      dueDate,
+      startEthLabel: formatEthLabel(startEth),
+      dueEthLabel: formatEthLabel(dueEth),
+      diffDays,
+    };
+  }, [selectedRuleId, triggerDateStr]);
+
+  // Compute Gregorian -> Ethiopian
+  const gregToEthResult = useMemo(() => {
+    const parts = gregInput.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return null;
+    const eth = jdnToEthiopian(gregorianToJdn(parts[0], parts[1], parts[2]));
+    return {
+      eth,
+      labels: formatEthLabel(eth),
+      isLeap: isEthLeapYear(eth.year),
+    };
+  }, [gregInput]);
+
+  // Compute Ethiopian -> Gregorian
+  const maxDaysInSelectedEthMonth = ethMonth === 13 ? (isEthLeapYear(ethYear) ? 6 : 5) : 30;
+  const clampedEthDay = Math.min(Math.max(1, ethDay), maxDaysInSelectedEthMonth);
+
+  const ethToGregResult = useMemo(() => {
+    const g = jdnToGregorian(ethiopianToJdn(ethYear, ethMonth, clampedEthDay));
+    const dateObj = new Date(g.year, g.month - 1, g.day);
+    return {
+      formatted: dateObj.toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      }),
+      iso: `${g.year}-${String(g.month).padStart(2, '0')}-${String(g.day).padStart(2, '0')}`,
+      ethLabels: formatEthLabel({ year: ethYear, month: ethMonth, day: clampedEthDay }),
+    };
+  }, [ethYear, ethMonth, clampedEthDay]);
+
+  // Compute Severance Pay (Labour Proclamation No. 1156/2019 Art. 40)
+  const severanceResult = useMemo(() => {
+    const salary = Math.max(0, Number(monthlySalary) || 0);
+    const totalYears = Math.max(0, (Number(yearsOfService) || 0) + (Number(extraMonths) || 0) / 12);
+
+    if (totalYears === 0 || salary === 0) {
+      return { baseSeverance: 0, cappedSeverance: 0, unlawfulComp: 0, grandTotal: 0, wasCapped: false };
+    }
+
+    let rawSeverance = 0;
+    if (totalYears <= 1) {
+      rawSeverance = salary * totalYears;
+    } else {
+      rawSeverance = salary + (totalYears - 1) * (salary / 3);
+    }
+
+    const twelveMonthCap = salary * 12;
+    const wasCapped = rawSeverance > twelveMonthCap;
+    const cappedSeverance = Math.min(rawSeverance, twelveMonthCap);
+    // Art. 43(4): Up to 180 days (6 months) compensation for unlawful termination
+    const unlawfulComp = isUnlawfulTermination ? salary * 6 : 0;
+
+    return {
+      baseSeverance: Math.round(rawSeverance),
+      cappedSeverance: Math.round(cappedSeverance),
+      unlawfulComp: Math.round(unlawfulComp),
+      grandTotal: Math.round(cappedSeverance + unlawfulComp),
+      wasCapped,
+    };
+  }, [monthlySalary, yearsOfService, extraMonths, isUnlawfulTermination]);
+
+  const handleCopyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedNotice(text);
+      setTimeout(() => setCopiedNotice(null), 2400);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
+  const resetToToday = () => {
+    const now = new Date();
+    setGregInput(formatGregorianInput(now));
+    const ethNow = jdnToEthiopian(
+      gregorianToJdn(now.getFullYear(), now.getMonth() + 1, now.getDate())
+    );
+    setEthYear(ethNow.year);
+    setEthMonth(ethNow.month);
+    setEthDay(ethNow.day);
+  };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans selection:bg-amber-100 selection:text-amber-900 flex flex-col">
+    <div className="min-h-screen bg-[#F5F7FB] text-[#182235] font-sans selection:bg-[#3B66B8] selection:text-white flex flex-col">
       <Navbar />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex-1 w-full space-y-10">
-        {/* Banner */}
-        <div className="bg-[#0A1128] text-white p-8 sm:p-10 rounded-3xl shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6 border border-slate-800">
-          <div className="space-y-2">
-            <span className="text-amber-400 font-bold uppercase tracking-widest text-[10px]">
-              SELF-SERVICE ETHIOPIAN LEGAL TOOLKIT
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black">
-              Practical Calculators &amp; Compliance Checklists
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed font-normal">
-              Estimate statutory severance under Labour Proclamation No. 1156/2019, prepare documents for DARS authentication, and launch bilingual drafting on LexDraft — completely free.
-            </p>
+      {/* Sky Azure Hero */}
+      <section className="relative overflow-hidden ll-sky-canvas pt-14 pb-16 md:pt-18 md:pb-20 text-white">
+        <div
+          aria-hidden="true"
+          className="ll-cloud-left pointer-events-none absolute top-6 -left-20 w-[420px] h-[190px] rounded-full bg-white/25 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="ll-cloud-right pointer-events-none absolute top-16 -right-20 w-[460px] h-[210px] rounded-full bg-white/30 blur-3xl"
+        />
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-5 relative z-10">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/20 text-white border border-white/35 backdrop-blur-md text-[11px] font-bold">
+            <Scale className="w-3.5 h-3.5 text-amber-300" />
+            <span>Ethiopian Legal Calculators &amp; Filing Utilities</span>
           </div>
 
-          <div className="flex items-center gap-3 bg-slate-800/80 px-5 py-4 rounded-2xl border border-slate-700 text-xs shrink-0">
-            <ShieldCheck className="w-7 h-7 text-emerald-400 shrink-0" />
-            <div>
-              <span className="text-slate-400 block text-[10px] font-bold uppercase">Standards</span>
-              <span className="font-black text-white">Ethiopian Statutory Formulas</span>
-            </div>
+          <div className="max-w-3xl mx-auto">
+            <KineticHeadline
+              primaryText={language === 'am' ? 'የህግ ጊዜ ገደብ፣' : 'Legal Deadlines,'}
+              accentText={
+                language === 'am'
+                  ? 'የቀን መቁጠሪያ እና የስንብት ማስያ'
+                  : 'Calendar & Statutory Tools'
+              }
+            />
+          </div>
+
+          <p className="text-xs sm:text-sm text-white/95 max-w-2xl mx-auto leading-relaxed font-medium">
+            Compute court appeal &amp; labour filing deadlines, convert dates between Ethiopian (ዓ.ም) and Gregorian calendars, calculate statutory severance pay, and prepare DARS notarization checklists.
+          </p>
+
+          {/* 4-Tool Switcher Pills */}
+          <div className="pt-2 flex flex-wrap justify-center gap-2 text-xs font-bold">
+            {[
+              { id: 'deadlines', label: 'Legal Deadlines', icon: Clock },
+              { id: 'calendar', label: 'Ethiopian ↔ Gregorian', icon: Calendar },
+              { id: 'severance', label: 'Severance Calculator', icon: Calculator },
+              { id: 'dars', label: 'DARS Checklist', icon: FileCheck2 },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as any)}
+                  className={`px-4 py-2.5 rounded-full inline-flex items-center gap-2 transition-all cursor-pointer ${
+                    active
+                      ? 'bg-white text-[#182235] shadow-md'
+                      : 'bg-white/20 hover:bg-white/30 text-white border border-white/30 backdrop-blur-md'
+                  }`}
+                >
+                  <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#3B66B8]' : 'text-amber-300'}`} />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
+      </section>
 
-        {/* 3 Clean Tools Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 text-xs">
-          {/* Tool 1: Severance Calculator */}
-          <div className="bg-white p-7 rounded-3xl border border-slate-200 space-y-5 flex flex-col justify-between shadow-xs">
-            <div className="space-y-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                  <Calculator className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="font-black text-base text-[#0A1128]">Severance Calculator</h2>
-                  <span className="text-[10px] text-slate-500 uppercase font-bold">
-                    Labour Proc. No. 1156/2019 Art. 39–40
-                  </span>
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex-1 w-full space-y-6">
+        {copiedNotice && (
+          <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>Copied to clipboard: {copiedNotice}</span>
+          </div>
+        )}
+
+        {/* TAB 1: STATUTORY LEGAL DEADLINE CALCULATOR */}
+        {activeTab === 'deadlines' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-7 shadow-xs space-y-6 text-xs">
+              <div>
+                <span className="text-[10px] font-mono font-bold uppercase text-[#3B66B8] block">
+                  Statutory Limitation Engine
+                </span>
+                <h2 className="text-xl font-black text-[#182235] mt-0.5">
+                  Ethiopian Statutory Deadline Calculator
+                </h2>
+                <p className="text-slate-600 mt-1">
+                  Select a legal proceeding and enter the date of notice, dismissal, or court judgment to see your filing deadline in both Gregorian and Ethiopian calendars.
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                <label className="block font-bold text-[#182235]">1. Select Legal Proceeding</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {STATUTORY_DEADLINES.map((rule) => {
+                    const selected = selectedRuleId === rule.id;
+                    return (
+                      <button
+                        key={rule.id}
+                        type="button"
+                        onClick={() => setSelectedRuleId(rule.id)}
+                        className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer space-y-1 ${
+                          selected
+                            ? 'bg-[#EEF3FB] border-[#3B66B8] ring-2 ring-[#3B66B8]/15'
+                            : 'bg-[#F5F7FB] border-slate-200 hover:border-[#3B66B8]/50'
+                        }`}
+                      >
+                        <strong className="text-[#182235] block leading-snug">
+                          {language === 'am' ? rule.amharicTitle : rule.title}
+                        </strong>
+                        <span className="text-[10px] font-mono text-[#3B66B8] font-bold block">
+                          {rule.months ? `${rule.months} Months` : `${rule.days} Days`} • {rule.statute}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <p className="text-slate-600 leading-relaxed">
-                Estimate statutory severance pay for employees terminated without fault after completing probation.
-              </p>
+              <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                <label className="block font-bold text-[#182235]">
+                  2. Trigger Event Date (Judgment, Dismissal, or Notice Date)
+                </label>
+                <input
+                  type="date"
+                  value={triggerDateStr}
+                  onChange={(e) => setTriggerDateStr(e.target.value)}
+                  className="w-full sm:w-72 p-3 bg-[#F5F7FB] border border-slate-200 rounded-xl font-mono font-bold text-[#182235] focus:bg-white focus:outline-none focus:border-[#3B66B8]"
+                />
+              </div>
+            </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <div>
-                  <label className="text-[10px] text-slate-500 font-bold uppercase block mb-1">
-                    Tenure (Years)
-                  </label>
+            <div className="lg:col-span-5 space-y-4">
+              {deadlineResult && (
+                <div className="bg-white rounded-3xl border border-[#D6E2F5] p-7 shadow-sm space-y-5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-3 py-1 rounded-full bg-[#EEF3FB] text-[#3B66B8] font-mono font-bold text-[10px] uppercase">
+                      Estimated Filing Deadline
+                    </span>
+                    <span
+                      className={`px-3 py-1 rounded-full font-bold text-[10px] ${
+                        deadlineResult.diffDays < 0
+                          ? 'bg-red-100 text-red-800'
+                          : deadlineResult.diffDays <= 14
+                          ? 'bg-amber-100 text-amber-900'
+                          : 'bg-emerald-100 text-emerald-900'
+                      }`}
+                    >
+                      {deadlineResult.diffDays < 0
+                        ? `Expired ${Math.abs(deadlineResult.diffDays)} days ago`
+                        : deadlineResult.diffDays === 0
+                        ? 'Due Today'
+                        : `${deadlineResult.diffDays} days remaining`}
+                    </span>
+                  </div>
+
+                  <div className="p-5 rounded-2xl bg-gradient-to-br from-[#2E55A5] via-[#3B66B8] to-[#5784D6] text-white space-y-2">
+                    <span className="text-[10px] font-mono uppercase text-white/80 block">
+                      Gregorian Deadline
+                    </span>
+                    <strong className="text-xl font-black block">
+                      {deadlineResult.dueDate.toLocaleDateString('en-US', {
+                        weekday: 'short',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                      })}
+                    </strong>
+                    <div className="pt-2 border-t border-white/20 space-y-0.5">
+                      <span className="text-[10px] font-mono uppercase text-amber-200 block">
+                        Ethiopian Calendar (ዓ.ም)
+                      </span>
+                      <strong className="text-base font-black block">
+                        {deadlineResult.dueEthLabel.am}
+                      </strong>
+                      <span className="text-[11px] text-white/90 block">
+                        {deadlineResult.dueEthLabel.en}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 text-slate-600 leading-relaxed">
+                    <p>
+                      <strong className="text-[#182235]">Statutory Basis:</strong>{' '}
+                      {deadlineResult.rule.statute}
+                    </p>
+                    <p>{deadlineResult.rule.note}</p>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 flex items-start gap-2 text-[11px]">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <span>
+                      Public holidays, court recesses, or service-of-summons proof can affect exact court computation. Consult a licensed advocate well before the final day.
+                    </span>
+                  </div>
+
+                  <Link
+                    href={`/find-a-lawyer?category=${deadlineResult.rule.categorySlug}`}
+                    className="w-full py-3 bg-[#182235] hover:bg-[#3B66B8] text-white font-bold rounded-full inline-flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <span>Consult a Verified Advocate Now</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: ETHIOPIAN <-> GREGORIAN CALENDAR CONVERTER */}
+        {activeTab === 'calendar' && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-black text-[#182235]">
+                  Ethiopian (ዓ.ም) ↔ Gregorian Court Date Converter
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Accurate bidirectional conversion including 5-day and 6-day Pagume leap years.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={resetToToday}
+                className="px-4 py-2 bg-white border border-slate-200 hover:border-[#3B66B8] rounded-full text-xs font-bold text-[#182235] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-[#3B66B8]" />
+                <span>Reset to Today</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Gregorian -> Ethiopian */}
+              <SpotlightCard className="p-7 rounded-3xl space-y-5 text-xs">
+                <div className="flex items-center gap-2 relative z-10">
+                  <div className="w-9 h-9 rounded-xl bg-[#EEF3FB] text-[#3B66B8] flex items-center justify-center">
+                    <ArrowLeftRight className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-[#182235]">
+                      Gregorian → Ethiopian (ዓ.ም)
+                    </h3>
+                    <span className="text-[11px] text-slate-500">Pick any international date</span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 relative z-10">
+                  <label className="block font-bold text-[#182235]">Gregorian Date</label>
                   <input
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={calcYears}
-                    onChange={(e) => setCalcYears(Number(e.target.value))}
-                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold text-xs focus:bg-white focus:outline-none focus:border-[#0A1128]"
+                    type="date"
+                    value={gregInput}
+                    onChange={(e) => setGregInput(e.target.value)}
+                    className="w-full p-3 bg-[#F5F7FB] border border-slate-200 rounded-xl font-mono font-bold text-[#182235] focus:bg-white focus:outline-none focus:border-[#3B66B8]"
                   />
                 </div>
+
+                {gregToEthResult && (
+                  <div className="p-5 rounded-2xl bg-[#EEF3FB] border border-[#D6E2F5] space-y-2 relative z-10">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-mono uppercase font-bold text-[#3B66B8]">
+                        Ethiopian Calendar Date
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopyText(
+                            `${gregToEthResult.labels.am} (${gregToEthResult.labels.en})`
+                          )
+                        }
+                        className="p-1.5 rounded-lg bg-white hover:bg-[#3B66B8] text-[#3B66B8] hover:text-white cursor-pointer transition-colors"
+                        title="Copy Ethiopian date"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <strong className="text-xl font-black text-[#182235] block">
+                      {gregToEthResult.labels.am}
+                    </strong>
+                    <span className="text-xs font-bold text-[#3B66B8] block">
+                      {gregToEthResult.labels.en}
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-500 block pt-1">
+                      Numeric: {String(gregToEthResult.eth.day).padStart(2, '0')}/
+                      {String(gregToEthResult.eth.month).padStart(2, '0')}/
+                      {gregToEthResult.eth.year} E.C. •{' '}
+                      {gregToEthResult.isLeap ? 'Leap Year (Pagume = 6 days)' : 'Standard Year (Pagume = 5 days)'}
+                    </span>
+                  </div>
+                )}
+              </SpotlightCard>
+
+              {/* Ethiopian -> Gregorian */}
+              <SpotlightCard className="p-7 rounded-3xl space-y-5 text-xs">
+                <div className="flex items-center gap-2 relative z-10">
+                  <div className="w-9 h-9 rounded-xl bg-[#182235] text-amber-400 flex items-center justify-center">
+                    <Calendar className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-[#182235]">
+                      Ethiopian (ዓ.ም) → Gregorian
+                    </h3>
+                    <span className="text-[11px] text-slate-500">Convert court summons or contract dates</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5 relative z-10">
+                  <div>
+                    <label className="block font-bold text-[#182235] mb-1">Month (ወር)</label>
+                    <select
+                      value={ethMonth}
+                      onChange={(e) => setEthMonth(Number(e.target.value))}
+                      className="w-full p-2.5 bg-[#F5F7FB] border border-slate-200 rounded-xl font-semibold focus:bg-white focus:outline-none focus:border-[#3B66B8]"
+                    >
+                      {ETH_MONTHS.map((m) => (
+                        <option key={m.num} value={m.num}>
+                          {m.num}. {m.am} ({m.en})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-[#182235] mb-1">
+                      Day (1–{maxDaysInSelectedEthMonth})
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={maxDaysInSelectedEthMonth}
+                      value={clampedEthDay}
+                      onChange={(e) => setEthDay(Number(e.target.value))}
+                      className="w-full p-2.5 bg-[#F5F7FB] border border-slate-200 rounded-xl font-mono font-bold focus:bg-white focus:outline-none focus:border-[#3B66B8]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-[#182235] mb-1">Year (ዓ.ም)</label>
+                    <input
+                      type="number"
+                      min={1900}
+                      max={2100}
+                      value={ethYear}
+                      onChange={(e) => setEthYear(Number(e.target.value))}
+                      className="w-full p-2.5 bg-[#F5F7FB] border border-slate-200 rounded-xl font-mono font-bold focus:bg-white focus:outline-none focus:border-[#3B66B8]"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-[#182235] text-white space-y-2 relative z-10">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono uppercase font-bold text-amber-300">
+                      Gregorian Calendar Date
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(ethToGregResult.formatted)}
+                      className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                      title="Copy Gregorian date"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <strong className="text-xl font-black block">{ethToGregResult.formatted}</strong>
+                  <span className="text-xs font-mono text-slate-300 block">
+                    ISO: {ethToGregResult.iso} • From {ethToGregResult.ethLabels.am}
+                  </span>
+                </div>
+              </SpotlightCard>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: SEVERANCE PAY CALCULATOR (PRESERVED) */}
+        {activeTab === 'severance' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-7 shadow-xs space-y-5 text-xs">
+              <div>
+                <span className="text-[10px] font-mono font-bold uppercase text-[#3B66B8] block">
+                  Labour Proclamation No. 1156/2019 • Art. 39–40
+                </span>
+                <h2 className="text-xl font-black text-[#182235] mt-0.5">
+                  Ethiopian Statutory Severance Pay Calculator
+                </h2>
+                <p className="text-slate-600 mt-1">
+                  30 days’ wages for the first year of service plus one-third of a monthly wage for each additional year, capped at 12 months’ wages.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="text-[10px] text-slate-500 font-bold uppercase block mb-1">
-                    Monthly Salary (ETB)
+                  <label className="block font-bold text-[#182235] mb-1">
+                    Last Monthly Gross Salary (ETB)
                   </label>
                   <input
                     type="number"
                     min={0}
-                    step={1000}
-                    value={calcSalary}
-                    onChange={(e) => setCalcSalary(Number(e.target.value))}
-                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold text-xs focus:bg-white focus:outline-none focus:border-[#0A1128]"
+                    step={500}
+                    value={monthlySalary}
+                    onChange={(e) => setMonthlySalary(Number(e.target.value))}
+                    className="w-full p-3 bg-[#F5F7FB] border border-slate-200 rounded-xl font-mono font-bold focus:bg-white focus:outline-none focus:border-[#3B66B8]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#182235] mb-1">Full Years Served</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={yearsOfService}
+                    onChange={(e) => setYearsOfService(Number(e.target.value))}
+                    className="w-full p-3 bg-[#F5F7FB] border border-slate-200 rounded-xl font-mono font-bold focus:bg-white focus:outline-none focus:border-[#3B66B8]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#182235] mb-1">Additional Months (0–11)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={11}
+                    value={extraMonths}
+                    onChange={(e) => setExtraMonths(Math.min(11, Math.max(0, Number(e.target.value))))}
+                    className="w-full p-3 bg-[#F5F7FB] border border-slate-200 rounded-xl font-mono font-bold focus:bg-white focus:outline-none focus:border-[#3B66B8]"
                   />
                 </div>
               </div>
 
-              <div className="p-4 bg-blue-50 border border-blue-200 rounded-2xl space-y-2">
-                <div className="flex justify-between text-blue-900">
-                  <span>First Year (30 days):</span>
-                  <span className="font-mono font-bold">ETB {calcSalary.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between text-blue-900">
-                  <span>Additional {Math.max(0, calcYears - 1)} yrs (1/3 mo/yr):</span>
-                  <span className="font-mono font-bold">
-                    ETB {Math.round(Math.max(0, calcYears - 1) * (calcSalary / 3)).toLocaleString()}
+              <label className="flex items-start gap-2.5 p-4 rounded-2xl bg-[#EEF3FB]/70 border border-[#D6E2F5] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isUnlawfulTermination}
+                  onChange={(e) => setIsUnlawfulTermination(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[#3B66B8] cursor-pointer"
+                />
+                <span>
+                  <strong className="text-[#182235] block">
+                    Include Unlawful Termination Compensation (Art. 43)
+                  </strong>
+                  <span className="text-slate-600 text-[11px]">
+                    Adds estimated 180 days (6 months’ salary) compensation when dismissal lacked lawful grounds.
                   </span>
-                </div>
-                <div className="pt-2 border-t border-blue-200 flex justify-between font-black text-blue-950 text-sm">
-                  <span>Estimated Severance:</span>
-                  <span className="font-mono">ETB {severanceResult.toLocaleString()}</span>
-                </div>
-              </div>
+                </span>
+              </label>
             </div>
 
-            <Link
-              href="/find-a-lawyer?category=employment"
-              className="w-full py-3 bg-[#0A1128] hover:bg-[#102A43] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs"
-            >
-              <span>Consult a Labour Advocate (Free)</span>
-              <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
-            </Link>
-          </div>
+            <div className="lg:col-span-5 bg-white rounded-3xl border border-[#D6E2F5] p-7 shadow-sm space-y-5 text-xs">
+              <span className="text-[10px] font-mono uppercase font-bold text-[#3B66B8] block">
+                Estimated Statutory Entitlement
+              </span>
 
-          {/* Tool 2: DARS Pre-Flight Checklist */}
-          <div className="bg-white p-7 rounded-3xl border border-slate-200 space-y-5 flex flex-col justify-between shadow-xs">
-            <div className="space-y-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="font-black text-base text-[#0A1128]">DARS Document Pre-Flight</h2>
-                  <span className="text-[10px] text-slate-500 uppercase font-bold">
-                    Authentication &amp; Registration Readiness
+              <div className="p-5 rounded-2xl bg-gradient-to-br from-[#2E55A5] via-[#3B66B8] to-[#5784D6] text-white space-y-1">
+                <span className="text-[11px] text-white/85 block">Total Estimated Payout</span>
+                <strong className="text-3xl font-black font-mono block">
+                  ETB {severanceResult.grandTotal.toLocaleString()}
+                </strong>
+                {severanceResult.wasCapped && (
+                  <span className="text-[10px] text-amber-200 block pt-1">
+                    Note: Base severance capped at statutory maximum of 12 months’ wages.
                   </span>
+                )}
+              </div>
+
+              <div className="space-y-2 font-mono text-[11px] bg-[#F5F7FB] p-4 rounded-2xl border border-slate-200/70">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Base Statutory Severance:</span>
+                  <strong className="text-[#182235]">
+                    ETB {severanceResult.cappedSeverance.toLocaleString()}
+                  </strong>
                 </div>
+                {isUnlawfulTermination && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Unlawful Dismissal Comp. (180d):</span>
+                    <strong className="text-[#3B66B8]">
+                      ETB {severanceResult.unlawfulComp.toLocaleString()}
+                    </strong>
+                  </div>
+                )}
               </div>
 
-              <p className="text-slate-600 leading-relaxed">
-                Check off essential documents before visiting the Documents Authentication and Registration Service (DARS).
-              </p>
-
-              <div className="space-y-2.5 pt-1">
-                {[
-                  { key: 'stamp_receipt', label: 'Stamp Duty / Service Fee Receipt Ready' },
-                  { key: 'fayda_id', label: 'Valid Fayda National ID, Kebele ID, or Passport' },
-                  { key: 'tin_reg', label: 'TIN Certificate (for Corporate / Property Filings)' },
-                  { key: 'bylaws_signed', label: 'Draft Contract / PoA Reviewed by All Parties' },
-                ].map((item) => (
-                  <label
-                    key={item.key}
-                    className="flex items-center gap-2.5 p-2.5 bg-slate-50 rounded-xl border border-slate-200/80 cursor-pointer hover:bg-slate-100 transition-colors"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={darsChecked[item.key]}
-                      onChange={(e) =>
-                        setDarsChecked({ ...darsChecked, [item.key]: e.target.checked })
-                      }
-                      className="rounded border-slate-300 accent-[#0A1128]"
-                    />
-                    <span className="text-slate-800 font-semibold">{item.label}</span>
-                  </label>
-                ))}
-              </div>
-
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-center font-bold text-emerald-900">
-                {Object.values(darsChecked).filter(Boolean).length} of 4 Items Verified Ready
-              </div>
+              <Link
+                href="/find-a-lawyer?category=employment"
+                className="w-full py-3 bg-[#182235] hover:bg-[#3B66B8] text-white font-bold rounded-full inline-flex items-center justify-center gap-2 transition-colors"
+              >
+                <span>Speak With a Labour Advocate</span>
+                <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+              </Link>
             </div>
-
-            <Link
-              href="/find-a-lawyer?category=corporate"
-              className="w-full py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-xs"
-            >
-              <span>Have an Advocate Review Your File</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
           </div>
+        )}
 
-          {/* Tool 3: Direct Bridge to LexDraft Bilingual Studio */}
-          <div className="bg-white p-7 rounded-3xl border border-slate-200 space-y-5 flex flex-col justify-between shadow-xs">
-            <div className="space-y-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="font-black text-base text-[#0A1128]">LexDraft Bilingual Studio</h2>
-                  <span className="text-[10px] text-slate-500 uppercase font-bold">
-                    Amharic &amp; English Word Export
+        {/* TAB 4: DARS AUTHENTICATION CHECKLIST (PRESERVED) */}
+        {activeTab === 'dars' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {DARS_CHECKLISTS.map((item) => (
+              <SpotlightCard
+                key={item.id}
+                className="p-6 rounded-3xl h-full flex flex-col justify-between space-y-5 text-xs"
+              >
+                <div className="space-y-3 relative z-10">
+                  <span className="inline-block px-3 py-0.5 rounded-full bg-[#EEF3FB] text-[#3B66B8] font-mono font-bold text-[10px]">
+                    {item.typicalTime}
                   </span>
+                  <h3 className="text-base font-black text-[#182235]">{item.title}</h3>
+                  <ul className="space-y-2 text-slate-700 leading-relaxed">
+                    {item.requirements.map((req, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#3B66B8] shrink-0 mt-0.5" />
+                        <span>{req}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              </div>
 
-              <p className="text-slate-600 leading-relaxed">
-                Generate ready-to-edit Ethiopian legal contracts, powers of attorney, court appeals, and PLC formation documents in minutes.
-              </p>
-
-              <div className="space-y-2 pt-1">
-                {[
-                  { label: 'Power of Attorney (ውክልና)', href: '/lexdraft?template=agency-attorney' },
-                  { label: 'Employment Contract (Proc. 1156/2019)', href: '/lexdraft?template=employment-agreement' },
-                  { label: 'Commercial Lease Agreement', href: '/lexdraft?template=commercial-lease' },
-                  { label: 'PLC Memorandum of Association', href: '/lexdraft?template=plc-articles-of-association' },
-                ].map((tpl) => (
-                  <Link
-                    key={tpl.href}
-                    href={tpl.href}
-                    className="p-3 bg-slate-50 hover:bg-amber-50 border border-slate-200/80 hover:border-amber-200 rounded-xl flex items-center justify-between font-bold text-[#0A1128] transition-colors"
-                  >
-                    <span>{tpl.label}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-amber-700" />
-                  </Link>
-                ))}
-              </div>
-            </div>
-
-            <Link
-              href="/lexdraft"
-              className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-[#0A1128] font-black rounded-xl flex items-center justify-center gap-1.5 shadow-xs"
-            >
-              <Scale className="w-4 h-4" />
-              <span>Open All LexDraft Templates</span>
-            </Link>
+                <Link
+                  href={item.lexDraftHref}
+                  className="relative z-10 w-full py-2.5 bg-[#182235] hover:bg-[#3B66B8] text-white font-bold rounded-full inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <span>Draft on LexDraft</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+                </Link>
+              </SpotlightCard>
+            ))}
           </div>
-        </div>
+        )}
       </main>
 
-      <footer className="bg-[#0A1128] text-slate-400 py-8 text-center text-xs mt-auto">
-        <p>© 2026 LegalLink Ethiopia • info.legallinkethiopia@gmail.com • +251-964-600-737</p>
+      <footer className="bg-[#182235] text-slate-400 text-xs mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px]">
+          <p>© 2026 LegalLink Ethiopia • info.legallinkethiopia@gmail.com • +251-964-600-737</p>
+          <p>Calculators provide general statutory guidance and do not replace formal legal representation.</p>
+        </div>
       </footer>
     </div>
   );

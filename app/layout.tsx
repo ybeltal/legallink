@@ -8,6 +8,8 @@ import WelcomeBanner from '@/components/WelcomeBanner';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://legallink-two.vercel.app'),
+  manifest: '/manifest.webmanifest',
   title: 'LegalLink | Ethiopia’s Digital Legal Directory & Drafting Hub',
   description:
     'Connect directly with MOJ-verified Ethiopian advocates for free, draft bilingual Amharic & English legal forms on LexDraft, and explore 122 federal proclamations.',
