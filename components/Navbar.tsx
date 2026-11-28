@@ -16,6 +16,8 @@ import {
   User,
   Scale,
   LayoutDashboard,
+  Gavel,
+  Calculator,
 } from 'lucide-react';
 import { ScrollProgressRibbon } from '@/components/MotionPrimitives';
 import { useLanguage } from '@/context/LanguageContext';
@@ -63,6 +65,26 @@ export default function Navbar() {
 
   const moreDropdownLinks = [
     {
+      title: language === 'am' ? 'የሰበር ችሎት ውሳኔዎች' : 'Cassation Precedents',
+      description:
+        language === 'am'
+          ? 'የፌዴራል ጠቅላይ ፍርድ ቤት አስገዳጅ የሰበር ውሳኔዎች'
+          : 'Binding Federal Supreme Court Cassation holdings',
+      href: '/cassation',
+      icon: Gavel,
+      badge: 'New',
+    },
+    {
+      title: language === 'am' ? 'የህግ ማስያዎች እና ቀን መቁጠሪያ' : 'Legal Tools & Calculators',
+      description:
+        language === 'am'
+          ? 'የጊዜ ገደብ፣ የዳኝነት ክፍያ፣ ቴምብር እና ቀን መቀየሪያ'
+          : 'Deadlines, court fees, stamp duty & Ethiopian calendar',
+      href: '/tools',
+      icon: Calculator,
+      badge: 'Tools',
+    },
+    {
       title: language === 'am' ? 'የህግ መረጃ ማዕከል' : 'Legal Center & Dictionary',
       description:
         language === 'am'
@@ -70,7 +92,6 @@ export default function Navbar() {
           : 'Bilingual legal dictionary, hiring tips & free Q&A',
       href: '/legal-center',
       icon: Scale,
-      badge: 'New',
     },
     {
       title: language === 'am' ? 'የህግ ማውጫ' : 'Legal Library',
@@ -80,7 +101,7 @@ export default function Navbar() {
           : 'Official gazette proclamations & directives',
       href: '/library',
       icon: BookOpen,
-      badge: 'Gazette',
+      badge: '122',
     },
     {
       title: language === 'am' ? 'የተማሪዎች ማዕከል' : 'NextGen / Student Hub',
@@ -257,7 +278,7 @@ export default function Navbar() {
               </button>
 
               {moreDropdownOpen && (
-                <div className="absolute top-full left-0 mt-3 w-72 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 space-y-1 z-50 text-[#182235]">
+                <div className="absolute top-full left-0 mt-3 w-80 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 space-y-1 z-50 text-[#182235]">
                   {moreDropdownLinks.map((item) => {
                     const isActive = pathname === item.href;
                     const IconComponent = item.icon;
@@ -377,7 +398,7 @@ export default function Navbar() {
                           className="flex items-center gap-2 px-3 py-2 rounded-xl font-bold text-slate-700 hover:bg-slate-50 hover:text-[#182235]"
                         >
                           <LayoutDashboard className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>My Inquiries</span>
+                          <span>My Workspace &amp; Vault</span>
                         </Link>
                         <Link
                           href="/find-a-lawyer"
@@ -516,7 +537,7 @@ export default function Navbar() {
                     className="w-full py-2.5 bg-[#182235] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5"
                   >
                     <LayoutDashboard className="w-3.5 h-3.5 text-amber-400" />
-                    <span>My Inquiries Dashboard</span>
+                    <span>My Workspace &amp; Vault</span>
                   </Link>
                 )}
                 <button

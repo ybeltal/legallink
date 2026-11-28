@@ -14,6 +14,8 @@ import {
   Scale,
   Copy,
   RefreshCw,
+  Landmark,
+  Share2,
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import {
@@ -224,14 +226,115 @@ const DARS_CHECKLISTS = [
   },
 ];
 
+interface StampDutyInstrument {
+  id: string;
+  label: string;
+  amharicLabel: string;
+  type: 'percent' | 'flat';
+  rate: number;
+  basisLabel: string;
+  statuteNote: string;
+}
+
+const STAMP_DUTY_INSTRUMENTS: StampDutyInstrument[] = [
+  {
+    id: 'property-transfer',
+    label: 'Property Title Transfer (House / Land Lease / Vehicle)',
+    amharicLabel: 'የንብረት ባለቤትነት ስም ዝውውር (2%)',
+    type: 'percent',
+    rate: 0.02,
+    basisLabel: '2% of Declared / Assessed Property Value (ETB)',
+    statuteNote: 'Stamp Duty Proclamation No. 110/1998 Schedule — Transfer of Title to Property.',
+  },
+  {
+    id: 'lease-contract',
+    label: 'Commercial / Residential Lease Agreement',
+    amharicLabel: 'የቤት ወይም የንግድ ቦታ ኪራይ ውል (0.5%)',
+    type: 'percent',
+    rate: 0.005,
+    basisLabel: '0.5% of Total Contract Lease Value (ETB)',
+    statuteNote: 'Stamp Duty Proclamation No. 110/1998 — Lease including Sub-lease & Transfer.',
+  },
+  {
+    id: 'security-deed',
+    label: 'Security Deed, Mortgage, Pledge or Bond',
+    amharicLabel: 'የዋስትና ሰነድ / መያዣ / ቦንድ (1%)',
+    type: 'percent',
+    rate: 0.01,
+    basisLabel: '1% of Total Secured Amount / Bond Value (ETB)',
+    statuteNote: 'Stamp Duty Proclamation No. 110/1998 — Security Deeds & Bonds.',
+  },
+  {
+    id: 'employment',
+    label: 'Contract of Employment',
+    amharicLabel: 'የሥራ ቅጥር ውል (የ1 ወር ደመወዝ 1%)',
+    type: 'percent',
+    rate: 0.01,
+    basisLabel: '1% of One Month’s Gross Salary (ETB)',
+    statuteNote: 'Stamp Duty Proclamation No. 110/1998 — Contract of Employment.',
+  },
+  {
+    id: 'arbitration-award',
+    label: 'Arbitral Award (Determinable Value)',
+    amharicLabel: 'የግልግል ዳኝነት ውሳኔ (1%)',
+    type: 'percent',
+    rate: 0.01,
+    basisLabel: '1% of Awarded Monetary Value (ETB)',
+    statuteNote: 'Stamp Duty Proclamation No. 110/1998 — Determinable Arbitral Award.',
+  },
+  {
+    id: 'memorandum-plc',
+    label: 'Memorandum & Articles of Association (First Execution)',
+    amharicLabel: 'የኩባንያ መመሥረቻ ጽሑፍ (ቋሚ)',
+    type: 'flat',
+    rate: 350,
+    basisLabel: 'Base Statutory Flat Rate (plus current DARS service fees)',
+    statuteNote: 'Stamp Duty Proclamation No. 110/1998 — Subject to updated Federal/Regional fee directives.',
+  },
+  {
+    id: 'poa-flat',
+    label: 'Power of Attorney (ውክልና)',
+    amharicLabel: 'ውክልና (ቋሚ የቴምብር ቀረጥ)',
+    type: 'flat',
+    rate: 35,
+    basisLabel: 'Base Statutory Flat Rate (plus DARS authentication fee)',
+    statuteNote: 'Stamp Duty Proclamation No. 110/1998 — Subject to updated DARS tariff schedules.',
+  },
+];
+
+// Progressive Civil Court Filing Fee Estimator (aligned with Ethiopia's tiered civil claim schedule)
+function estimateFirstInstanceCourtFee(claimEtb: number): number {
+  const value = Math.max(0, claimEtb);
+  if (value === 0) return 0;
+
+  let fee = 0;
+  const tiers: Array<{ limit: number; rate: number }> = [
+    { limit: 1000, rate: 0.05 },
+    { limit: 5000, rate: 0.04 },
+    { limit: 15000, rate: 0.03 },
+    { limit: 50000, rate: 0.025 },
+    { limit: Infinity, rate: 0.02 },
+  ];
+
+  let prevLimit = 0;
+  for (const tier of tiers) {
+    if (value <= prevLimit) break;
+    const taxableInTier = Math.min(value, tier.limit) - prevLimit;
+    fee += taxableInTier * tier.rate;
+    prevLimit = tier.limit;
+  }
+
+  return Math.max(25, Math.round(fee));
+}
+
 const DEFAULT_GREG_DATE = '2026-11-28';
 
 export default function LegalToolsPage() {
   const { language } = useLanguage();
 
-  const [activeTab, setActiveTab] = useState<'deadlines' | 'calendar' | 'severance' | 'dars'>(
-    'deadlines'
-  );
+  const [activeTab, setActiveTab] = useState<
+    'deadlines' | 'calendar' | 'fees' | 'severance' | 'dars'
+  >('deadlines');
 
   // Static build-safe defaults; hydrated to live today inside useEffect
   const [todayIso, setTodayIso] = useState<string>(DEFAULT_GREG_DATE);
@@ -244,12 +347,20 @@ export default function LegalToolsPage() {
   const [ethDay, setEthDay] = useState<number>(19);
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
 
+  // Court Fee & Stamp Duty State
+  const [stampInstrumentId, setStampInstrumentId] = useState<string>('property-transfer');
+  const [stampValueEtb, setStampValueEtb] = useState<number>(5000000);
+  const [courtClaimEtb, setCourtClaimEtb] = useState<number>(250000);
+  const [courtStage, setCourtStage] = useState<'first_instance' | 'appeal' | 'execution'>(
+    'first_instance'
+  );
+
+  // Severance State
   const [monthlySalary, setMonthlySalary] = useState<number>(18000);
   const [yearsOfService, setYearsOfService] = useState<number>(3);
   const [extraMonths, setExtraMonths] = useState<number>(0);
   const [isUnlawfulTermination, setIsUnlawfulTermination] = useState<boolean>(false);
 
-  // Sync to visitor's actual current date on client mount (Next.js 16 cacheComponents safe)
   useEffect(() => {
     const now = new Date();
     const formatted = formatGregorianInput(now);
@@ -264,7 +375,6 @@ export default function LegalToolsPage() {
     setEthDay(ethNow.day);
   }, []);
 
-  // Compute Deadline Result using deterministic date parts (no bare `new Date()`)
   const deadlineResult = useMemo(() => {
     const rule =
       STATUTORY_DEADLINES.find((r) => r.id === selectedRuleId) || STATUTORY_DEADLINES[0];
@@ -304,7 +414,6 @@ export default function LegalToolsPage() {
     };
   }, [selectedRuleId, triggerDateStr, todayIso]);
 
-  // Compute Gregorian -> Ethiopian
   const gregToEthResult = useMemo(() => {
     const parts = gregInput.split('-').map(Number);
     if (parts.length !== 3 || parts.some(isNaN)) return null;
@@ -316,7 +425,6 @@ export default function LegalToolsPage() {
     };
   }, [gregInput]);
 
-  // Compute Ethiopian -> Gregorian
   const maxDaysInSelectedEthMonth = ethMonth === 13 ? (isEthLeapYear(ethYear) ? 6 : 5) : 30;
   const clampedEthDay = Math.min(Math.max(1, ethDay), maxDaysInSelectedEthMonth);
 
@@ -335,7 +443,35 @@ export default function LegalToolsPage() {
     };
   }, [ethYear, ethMonth, clampedEthDay]);
 
-  // Compute Severance Pay (Labour Proclamation No. 1156/2019 Art. 40)
+  const stampDutyResult = useMemo(() => {
+    const instrument =
+      STAMP_DUTY_INSTRUMENTS.find((i) => i.id === stampInstrumentId) ||
+      STAMP_DUTY_INSTRUMENTS[0];
+    const amount = Math.max(0, Number(stampValueEtb) || 0);
+    const duty =
+      instrument.type === 'flat' ? instrument.rate : Math.round(amount * instrument.rate);
+    return {
+      instrument,
+      duty,
+    };
+  }, [stampInstrumentId, stampValueEtb]);
+
+  const courtFeeResult = useMemo(() => {
+    const firstInstanceFee = estimateFirstInstanceCourtFee(Number(courtClaimEtb) || 0);
+    const multiplier = courtStage === 'first_instance' ? 1 : 0.5;
+    const estimatedFee = Math.round(firstInstanceFee * multiplier);
+    const courtTierHint =
+      (Number(courtClaimEtb) || 0) <= 500000
+        ? 'Federal First Instance Court (<= ETB 500,000)'
+        : 'Federal High Court (> ETB 500,000 under Proc. No. 1234/2021)';
+
+    return {
+      firstInstanceFee,
+      estimatedFee,
+      courtTierHint,
+    };
+  }, [courtClaimEtb, courtStage]);
+
   const severanceResult = useMemo(() => {
     const salary = Math.max(0, Number(monthlySalary) || 0);
     const totalYears = Math.max(0, (Number(yearsOfService) || 0) + (Number(extraMonths) || 0) / 12);
@@ -373,6 +509,12 @@ export default function LegalToolsPage() {
     } catch {
       // Ignore clipboard failure
     }
+  };
+
+  const getTelegramShareHref = (summaryText: string) => {
+    return `https://t.me/share/url?url=${encodeURIComponent(
+      'https://legallink-two.vercel.app/tools'
+    )}&text=${encodeURIComponent(summaryText)}`;
   };
 
   const resetToToday = () => {
@@ -414,21 +556,22 @@ export default function LegalToolsPage() {
               primaryText={language === 'am' ? 'የህግ ጊዜ ገደብ፣' : 'Legal Deadlines,'}
               accentText={
                 language === 'am'
-                  ? 'የቀን መቁጠሪያ እና የስንብት ማስያ'
-                  : 'Calendar & Statutory Tools'
+                  ? 'የዳኝነት ክፍያ እና የቀን መቁጠሪያ'
+                  : 'Court Fees & Statutory Tools'
               }
             />
           </div>
 
           <p className="text-xs sm:text-sm text-white/95 max-w-2xl mx-auto leading-relaxed font-medium">
-            Compute court appeal &amp; labour filing deadlines, convert dates between Ethiopian (ዓ.ም) and Gregorian calendars, calculate statutory severance pay, and prepare DARS notarization checklists.
+            Compute court appeal &amp; labour filing deadlines, convert Ethiopian (ዓ.ም) dates, estimate Stamp Duty &amp; Civil Court filing fees, calculate severance pay, and prepare DARS checklists.
           </p>
 
-          {/* 4-Tool Switcher Pills */}
+          {/* 5-Tool Switcher Pills */}
           <div className="pt-2 flex flex-wrap justify-center gap-2 text-xs font-bold">
             {[
               { id: 'deadlines', label: 'Legal Deadlines', icon: Clock },
               { id: 'calendar', label: 'Ethiopian ↔ Gregorian', icon: Calendar },
+              { id: 'fees', label: 'Court Fee & Stamp Duty', icon: Landmark },
               { id: 'severance', label: 'Severance Calculator', icon: Calculator },
               { id: 'dars', label: 'DARS Checklist', icon: FileCheck2 },
             ].map((tab) => {
@@ -576,20 +719,26 @@ export default function LegalToolsPage() {
                     <p>{deadlineResult.rule.note}</p>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 flex items-start gap-2 text-[11px]">
-                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                    <span>
-                      Public holidays, court recesses, or service-of-summons proof can affect exact court computation. Consult a licensed advocate well before the final day.
-                    </span>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={getTelegramShareHref(
+                        `⚖️ Ethiopian Legal Deadline (${deadlineResult.rule.title}):\nDue: ${deadlineResult.dueEthLabel.am} (${deadlineResult.dueDate.toDateString()})\nStatute: ${deadlineResult.rule.statute}\nCalculated on LegalLink:`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 py-2.5 bg-[#EEF3FB] hover:bg-[#3B66B8] text-[#3B66B8] hover:text-white font-bold rounded-full inline-flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>Share on Telegram</span>
+                    </a>
+                    <Link
+                      href={`/find-a-lawyer?category=${deadlineResult.rule.categorySlug}`}
+                      className="flex-1 py-2.5 bg-[#182235] hover:bg-[#3B66B8] text-white font-bold rounded-full inline-flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <span>Consult Counsel</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+                    </Link>
                   </div>
-
-                  <Link
-                    href={`/find-a-lawyer?category=${deadlineResult.rule.categorySlug}`}
-                    className="w-full py-3 bg-[#182235] hover:bg-[#3B66B8] text-white font-bold rounded-full inline-flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <span>Consult a Verified Advocate Now</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
-                  </Link>
                 </div>
               )}
             </div>
@@ -761,7 +910,189 @@ export default function LegalToolsPage() {
           </div>
         )}
 
-        {/* TAB 3: SEVERANCE PAY CALCULATOR (PRESERVED) */}
+        {/* TAB 3 (NEW PHASE 2): COURT FEE & FEDERAL STAMP DUTY CALCULATOR */}
+        {activeTab === 'fees' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start text-xs">
+            {/* LEFT: FEDERAL STAMP DUTY CALCULATOR */}
+            <SpotlightCard className="p-7 rounded-3xl space-y-5">
+              <div className="space-y-1 relative z-10">
+                <span className="text-[10px] font-mono font-bold uppercase text-[#3B66B8] block">
+                  Stamp Duty Proclamation No. 110/1998
+                </span>
+                <h2 className="text-xl font-black text-[#182235]">
+                  Stamp Duty Calculator (የቴምብር ቀረጥ)
+                </h2>
+                <p className="text-slate-600">
+                  Estimate statutory stamp duty on property sales, leases, mortgages, employment contracts, and Powers of Attorney.
+                </p>
+              </div>
+
+              <div className="space-y-3 relative z-10">
+                <div>
+                  <label className="block font-bold text-[#182235] mb-1">
+                    Legal Instrument / Contract Type
+                  </label>
+                  <select
+                    value={stampInstrumentId}
+                    onChange={(e) => setStampInstrumentId(e.target.value)}
+                    className="w-full p-3 bg-[#F5F7FB] border border-slate-200 rounded-xl font-semibold focus:bg-white focus:outline-none focus:border-[#3B66B8]"
+                  >
+                    {STAMP_DUTY_INSTRUMENTS.map((inst) => (
+                      <option key={inst.id} value={inst.id}>
+                        {language === 'am' ? inst.amharicLabel : inst.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {stampDutyResult.instrument.type === 'percent' && (
+                  <div>
+                    <label className="block font-bold text-[#182235] mb-1">
+                      Contract / Property / Monthly Salary Value (ETB)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={10000}
+                      value={stampValueEtb}
+                      onChange={(e) => setStampValueEtb(Number(e.target.value))}
+                      className="w-full p-3 bg-[#F5F7FB] border border-slate-200 rounded-xl font-mono font-bold focus:bg-white focus:outline-none focus:border-[#3B66B8]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="p-5 rounded-2xl bg-gradient-to-br from-[#2E55A5] via-[#3B66B8] to-[#5784D6] text-white space-y-1.5 relative z-10">
+                <span className="text-[10px] font-mono uppercase text-white/80 block">
+                  Estimated Stamp Duty Payable
+                </span>
+                <strong className="text-3xl font-black font-mono block">
+                  ETB {stampDutyResult.duty.toLocaleString()}
+                </strong>
+                <span className="text-[11px] text-amber-200 block">
+                  {stampDutyResult.instrument.basisLabel}
+                </span>
+              </div>
+
+              <p className="text-[11px] text-slate-600 leading-relaxed relative z-10">
+                {stampDutyResult.instrument.statuteNote}
+              </p>
+
+              <div className="flex items-center gap-2 relative z-10">
+                <a
+                  href={getTelegramShareHref(
+                    `⚖️ Ethiopian Stamp Duty Estimate (${stampDutyResult.instrument.label}):\nEstimated Duty: ETB ${stampDutyResult.duty.toLocaleString()}\nBasis: ${stampDutyResult.instrument.basisLabel}\nCalculated on LegalLink:`
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 py-2.5 bg-[#EEF3FB] hover:bg-[#3B66B8] text-[#3B66B8] hover:text-white font-bold rounded-full inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Share on Telegram</span>
+                </a>
+                <Link
+                  href="/lexdraft"
+                  className="flex-1 py-2.5 bg-[#182235] hover:bg-[#3B66B8] text-white font-bold rounded-full inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <span>Draft Contract</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+                </Link>
+              </div>
+            </SpotlightCard>
+
+            {/* RIGHT: CIVIL COURT FILING FEE ESTIMATOR */}
+            <SpotlightCard className="p-7 rounded-3xl space-y-5">
+              <div className="space-y-1 relative z-10">
+                <span className="text-[10px] font-mono font-bold uppercase text-[#3B66B8] block">
+                  Federal Civil Litigation Estimator
+                </span>
+                <h2 className="text-xl font-black text-[#182235]">
+                  Civil Court Filing Fee Estimator (የዳኝነት ክፍያ)
+                </h2>
+                <p className="text-slate-600">
+                  Estimate pecuniary civil filing fees and court jurisdiction tier before lodging a Statement of Claim or Appeal.
+                </p>
+              </div>
+
+              <div className="space-y-3 relative z-10">
+                <div>
+                  <label className="block font-bold text-[#182235] mb-1">
+                    Monetary Claim Value (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={5000}
+                    value={courtClaimEtb}
+                    onChange={(e) => setCourtClaimEtb(Number(e.target.value))}
+                    className="w-full p-3 bg-[#F5F7FB] border border-slate-200 rounded-xl font-mono font-bold focus:bg-white focus:outline-none focus:border-[#3B66B8]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-[#182235] mb-1.5">Filing Stage</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: 'first_instance', label: 'First Instance' },
+                      { id: 'appeal', label: 'Appeal (50%)' },
+                      { id: 'execution', label: 'Execution (50%)' },
+                    ].map((stage) => (
+                      <button
+                        key={stage.id}
+                        type="button"
+                        onClick={() => setCourtStage(stage.id as any)}
+                        className={`py-2 px-2.5 rounded-xl border font-bold text-[11px] cursor-pointer transition-all ${
+                          courtStage === stage.id
+                            ? 'bg-[#182235] text-white border-[#182235]'
+                            : 'bg-[#F5F7FB] text-slate-700 border-slate-200 hover:border-[#3B66B8]'
+                        }`}
+                      >
+                        {stage.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-5 rounded-2xl bg-[#182235] text-white space-y-2 relative z-10">
+                <span className="text-[10px] font-mono uppercase text-amber-300 block">
+                  Estimated Court Registry Fee
+                </span>
+                <strong className="text-3xl font-black font-mono block">
+                  ETB {courtFeeResult.estimatedFee.toLocaleString()}
+                </strong>
+                <span className="text-[11px] text-slate-300 block pt-1 border-t border-white/15">
+                  Jurisdiction Guide: {courtFeeResult.courtTierHint}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 flex items-start gap-2 text-[11px] relative z-10">
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <span>
+                  This is a progressive planning estimate. Exact court fees (and indigent fee waivers / ድሃ አደግ) are formally assessed by the Federal or Regional Court Registrar at filing.
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 relative z-10">
+                <Link
+                  href="/cassation"
+                  className="flex-1 py-2.5 bg-[#EEF3FB] hover:bg-[#dfe9fa] text-[#3B66B8] font-bold rounded-full text-center transition-colors"
+                >
+                  Search Cassation Rulings
+                </Link>
+                <Link
+                  href="/find-a-lawyer"
+                  className="flex-1 py-2.5 bg-[#3B66B8] hover:bg-[#2F56A6] text-white font-bold rounded-full inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <span>Consult Advocate</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+                </Link>
+              </div>
+            </SpotlightCard>
+          </div>
+        )}
+
+        {/* TAB 4: SEVERANCE PAY CALCULATOR (PRESERVED) */}
         {activeTab === 'severance' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-7 shadow-xs space-y-5 text-xs">
@@ -871,18 +1202,31 @@ export default function LegalToolsPage() {
                 )}
               </div>
 
-              <Link
-                href="/find-a-lawyer?category=employment"
-                className="w-full py-3 bg-[#182235] hover:bg-[#3B66B8] text-white font-bold rounded-full inline-flex items-center justify-center gap-2 transition-colors"
-              >
-                <span>Speak With a Labour Advocate</span>
-                <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
-              </Link>
+              <div className="flex items-center gap-2">
+                <a
+                  href={getTelegramShareHref(
+                    `⚖️ Ethiopian Severance Pay Estimate (Labour Proc. 1156/2019):\nSalary: ETB ${monthlySalary.toLocaleString()} | Service: ${yearsOfService}y ${extraMonths}m\nEstimated Total: ETB ${severanceResult.grandTotal.toLocaleString()}\nCalculate yours on LegalLink:`
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 py-2.5 bg-[#EEF3FB] hover:bg-[#3B66B8] text-[#3B66B8] hover:text-white font-bold rounded-full inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Share</span>
+                </a>
+                <Link
+                  href="/find-a-lawyer?category=employment"
+                  className="flex-1 py-2.5 bg-[#182235] hover:bg-[#3B66B8] text-white font-bold rounded-full inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <span>Labour Advocate</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+                </Link>
+              </div>
             </div>
           </div>
         )}
 
-        {/* TAB 4: DARS AUTHENTICATION CHECKLIST (PRESERVED) */}
+        {/* TAB 5: DARS AUTHENTICATION CHECKLIST (PRESERVED) */}
         {activeTab === 'dars' && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {DARS_CHECKLISTS.map((item) => (
