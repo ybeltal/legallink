@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState } from 'react';
 import Link from 'next/link';
@@ -208,9 +208,9 @@ export default function HomePage() {
           className="lg:hidden pointer-events-none absolute -right-12 top-24 w-[240px] sm:w-[300px] z-0 select-none opacity-15"
         >
           <img
-            src="/lady-justice.png"
+            src="/lady-justice.png?v=2"
             alt=""
-            className="w-full h-auto object-contain animate-float-slow mask-radial-fade mix-blend-luminosity"
+            className="w-full h-auto object-contain animate-float-slow drop-shadow-[0_12px_28px_rgba(18,34,68,0.28)]"
           />
         </div>
 
@@ -273,11 +273,11 @@ export default function HomePage() {
               className="hidden lg:flex lg:col-span-5 justify-center items-center relative select-none pointer-events-none"
             >
               <div className="ll-parallax-justice relative flex items-center justify-center w-full max-w-[440px]">
-                <div className="ll-justice-halo absolute w-[360px] xl:w-[420px] h-[360px] xl:h-[420px] rounded-full bg-radial from-white/60 via-amber-200/30 to-transparent blur-2xl" />
+                <div className="ll-justice-halo absolute w-[360px] xl:w-[420px] h-[360px] xl:h-[420px] rounded-full bg-radial from-amber-300/15 via-white/10 to-transparent blur-3xl" />
                 <img
-                  src="/lady-justice.png"
+                  src="/lady-justice.png?v=2"
                   alt=""
-                  className="relative z-10 w-full h-auto object-contain animate-float-slow mask-radial-fade opacity-75 mix-blend-luminosity drop-shadow-[0_22px_45px_rgba(24,34,53,0.22)]"
+                  className="relative z-10 w-full h-auto object-contain animate-float-slow opacity-95 drop-shadow-[0_26px_48px_rgba(18,34,68,0.34)]"
                 />
               </div>
             </div>
