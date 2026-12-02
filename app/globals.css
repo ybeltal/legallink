@@ -335,6 +335,235 @@ body {
   animation: ll-lens-tilt 8s ease-in-out infinite;
 }
 
+/* =========================================================================
+   10. SLIDING DIAGONAL BLADE AUTH CARD (LOGIN <-> SIGNUP)
+   ========================================================================= */
+.ll-auth-card {
+  position: relative;
+  width: 100%;
+  max-width: 1040px;
+  min-height: 670px;
+  border-radius: 30px;
+  background: #ffffff;
+  border: 1px solid #dbe4f3;
+  box-shadow: 0 32px 84px -22px rgba(24, 34, 53, 0.2);
+  overflow: hidden;
+  --ll-skew: -6deg;
+  --ll-blade-x: 88%;
+  --ll-blade-inner-x: -7.5%;
+  --ll-ease: cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+.ll-auth-card[data-mode="signup"] {
+  --ll-blade-x: -16%;
+  --ll-blade-inner-x: 7.5%;
+}
+
+/* Form Panes (Desktop Side-by-Side) */
+.ll-auth-pane {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow-y: auto;
+  transition:
+    opacity 0.45s ease,
+    transform 0.72s var(--ll-ease);
+}
+
+.ll-auth-pane-login {
+  left: 0;
+  padding: 40px 62px 40px 44px;
+}
+
+.ll-auth-pane-signup {
+  right: 0;
+  padding: 36px 44px 36px 62px;
+}
+
+.ll-auth-card[data-mode="login"] .ll-auth-pane-login {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+  z-index: 2;
+  transition-delay: 0.2s;
+}
+
+.ll-auth-card[data-mode="login"] .ll-auth-pane-signup {
+  opacity: 0;
+  transform: translate3d(28px, 0, 0);
+  pointer-events: none;
+  z-index: 1;
+  transition-delay: 0s;
+}
+
+.ll-auth-card[data-mode="signup"] .ll-auth-pane-signup {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+  z-index: 2;
+  transition-delay: 0.2s;
+}
+
+.ll-auth-card[data-mode="signup"] .ll-auth-pane-login {
+  opacity: 0;
+  transform: translate3d(-28px, 0, 0);
+  pointer-events: none;
+  z-index: 1;
+  transition-delay: 0s;
+}
+
+/* Skewed Sliding Sky-Azure Blade */
+.ll-auth-blade {
+  position: absolute;
+  top: -5%;
+  bottom: -5%;
+  left: 0;
+  width: 58%;
+  z-index: 10;
+  overflow: hidden;
+  background: linear-gradient(155deg, #1d3b7d 0%, #2e55a5 38%, #4876cc 76%, #749ee5 100%);
+  transform: translate3d(var(--ll-blade-x), 0, 0) skewX(var(--ll-skew));
+  transition: transform 0.82s var(--ll-ease);
+  box-shadow: 0 0 60px rgba(24, 34, 53, 0.28);
+  will-change: transform;
+}
+
+/* Two Lit Amber-Gold Diagonal Seams */
+.ll-auth-blade::before,
+.ll-auth-blade::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(
+    180deg,
+    rgba(252, 211, 77, 0.15) 0%,
+    rgba(252, 211, 77, 0.92) 38%,
+    rgba(255, 255, 255, 0.95) 52%,
+    rgba(245, 158, 11, 0.85) 70%,
+    rgba(252, 211, 77, 0.1) 100%
+  );
+  box-shadow: 0 0 18px rgba(252, 211, 77, 0.65);
+}
+
+.ll-auth-blade::before {
+  left: 0;
+}
+
+.ll-auth-blade::after {
+  right: 0;
+}
+
+/* Counter-Skewed Upright Inner Container */
+.ll-auth-blade-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 15%;
+  transform: translate3d(var(--ll-blade-inner-x), 0, 0) skewX(calc(var(--ll-skew) * -1));
+  transition: transform 0.82s var(--ll-ease);
+  will-change: transform;
+}
+
+/* Crossfading Copy Panels Inside the Blade */
+.ll-blade-copy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 56px 15%;
+  transition:
+    opacity 0.45s ease,
+    transform 0.68s var(--ll-ease);
+}
+
+.ll-auth-card[data-mode="login"] .ll-blade-copy-login {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+  transition-delay: 0.24s;
+}
+
+.ll-auth-card[data-mode="login"] .ll-blade-copy-signup {
+  opacity: 0;
+  transform: translate3d(20px, 0, 0);
+  pointer-events: none;
+  transition-delay: 0s;
+}
+
+.ll-auth-card[data-mode="signup"] .ll-blade-copy-signup {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+  transition-delay: 0.24s;
+}
+
+.ll-auth-card[data-mode="signup"] .ll-blade-copy-login {
+  opacity: 0;
+  transform: translate3d(-20px, 0, 0);
+  pointer-events: none;
+  transition-delay: 0s;
+}
+
+/* Minimal Underline Input Micro-Interaction */
+.ll-underline-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1.5px solid #cbd5e1;
+  padding: 8px 2px 9px 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #182235;
+  outline: none;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ll-underline-input::placeholder {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.ll-underline-input:focus {
+  border-bottom-color: #3b66b8;
+  box-shadow: 0 2px 0 -1px rgba(59, 102, 184, 0.35);
+}
+
+/* Mobile Responsive Fallback (< 900px) */
+@media (max-width: 899px) {
+  .ll-auth-card {
+    min-height: auto;
+    border-radius: 24px;
+  }
+
+  .ll-auth-blade {
+    display: none;
+  }
+
+  .ll-auth-pane {
+    position: relative;
+    width: 100%;
+    padding: 28px 22px 32px 22px;
+    overflow-y: visible;
+  }
+
+  .ll-auth-card[data-mode="login"] .ll-auth-pane-signup,
+  .ll-auth-card[data-mode="signup"] .ll-auth-pane-login {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ll-cloud-left,
   .ll-cloud-right,
@@ -358,9 +587,11 @@ body {
     transform: none !important;
   }
   .ll-reveal,
-  .ll-tilt-card {
-    opacity: 1 !important;
-    filter: none !important;
-    transform: none !important;
+  .ll-tilt-card,
+  .ll-auth-blade,
+  .ll-auth-blade-inner,
+  .ll-auth-pane,
+  .ll-blade-copy {
+    transition: none !important;
   }
 }
