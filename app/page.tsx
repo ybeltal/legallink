@@ -190,7 +190,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-[#F5F7FB] text-[#182235] font-sans selection:bg-[#3B66B8] selection:text-white flex flex-col">
       <Navbar />
 
-      {/* 02. Sky Azure Hero with Scroll-Parallax Clouds, Lady Justice & Unfolding Workspace */}
+      {/* 02. Sky Azure Hero with Side-Placed Lady Justice (Zero Text Overlap) & Unfolding Workspace */}
       <section className="relative -mt-16 sm:-mt-20 pt-28 sm:pt-36 pb-20 md:pb-28 overflow-hidden ll-sky-canvas">
         <div className="ll-parallax-cloud-left pointer-events-none absolute top-14 -left-24" aria-hidden="true">
           <div className="ll-cloud-left w-[480px] h-[220px] rounded-full bg-white/25 blur-3xl" />
@@ -202,69 +202,84 @@ export default function HomePage() {
           <div className="ll-cloud-left w-[620px] h-[200px] rounded-full bg-white/35 blur-3xl" />
         </div>
 
-        {/* Scroll-Parallax Lady Justice Rising in the Sky */}
+        {/* Subtle Mobile-Only Side Watermark (Never blocks text on small screens) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-10 sm:top-12 flex justify-center items-start z-0 select-none overflow-hidden"
+          className="lg:hidden pointer-events-none absolute -right-12 top-24 w-[240px] sm:w-[300px] z-0 select-none opacity-15"
         >
-          <div className="ll-parallax-justice relative flex items-center justify-center">
-            <div className="ll-justice-halo absolute top-6 w-[340px] sm:w-[480px] h-[340px] sm:h-[480px] rounded-full bg-radial from-white/55 via-amber-200/25 to-transparent blur-2xl" />
-            <img
-              src="/lady-justice.png"
-              alt=""
-              className="w-[330px] sm:w-[460px] lg:w-[520px] h-auto object-contain animate-float-slow mask-radial-fade opacity-30 sm:opacity-35 mix-blend-luminosity drop-shadow-[0_18px_40px_rgba(24,34,53,0.18)]"
-            />
-          </div>
+          <img
+            src="/lady-justice.png"
+            alt=""
+            className="w-full h-auto object-contain animate-float-slow mask-radial-fade mix-blend-luminosity"
+          />
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-12">
-          <div className="ll-parallax-hero-copy max-w-3xl mx-auto text-center space-y-6">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/20 text-white border border-white/35 backdrop-blur-md text-xs font-bold shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
-              <span>{t('hero_badge')}</span>
-            </div>
+          {/* Split Hero Row: Crisp Copy on Left, Sculpted Lady Justice on Right */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            <div className="ll-parallax-hero-copy lg:col-span-7 text-center lg:text-left space-y-6">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/20 text-white border border-white/35 backdrop-blur-md text-xs font-bold shadow-2xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
+                <span>{t('hero_badge')}</span>
+              </div>
 
-            <KineticHeadline primaryText={t('hero_title_1')} accentText={t('hero_title_2')} />
+              <KineticHeadline primaryText={t('hero_title_1')} accentText={t('hero_title_2')} />
 
-            <p className="text-sm sm:text-base text-white/95 leading-relaxed font-medium max-w-xl mx-auto drop-shadow-2xs">
-              {t('hero_sub')}
-            </p>
+              <p className="text-sm sm:text-base text-white/95 leading-relaxed font-medium max-w-xl mx-auto lg:mx-0 drop-shadow-2xs">
+                {t('hero_sub')}
+              </p>
 
-            <div className="max-w-lg mx-auto p-1.5 rounded-full bg-white/25 border border-white/45 backdrop-blur-xl shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <Link
-                href="/find-a-lawyer"
-                className="flex-1 px-5 py-3 rounded-full text-left text-xs font-bold text-white hover:bg-white/15 transition-colors flex items-center justify-between"
-              >
-                <span>{t('hero_cta_find')}</span>
-                <span className="text-[11px] font-mono text-white/80">MOJ Verified</span>
-              </Link>
-              <Link
-                href="/lexdraft"
-                className="px-6 py-3 rounded-full bg-white hover:bg-slate-50 text-[#182235] font-black text-xs inline-flex items-center justify-center gap-1.5 shadow-sm transition-all shrink-0"
-              >
-                <span>{language === 'am' ? 'ሰነድ ያዘጋጁ' : 'Draft Forms'}</span>
-                <ArrowRight className="w-3.5 h-3.5 text-[#3B66B8]" />
-              </Link>
-            </div>
+              <div className="max-w-lg mx-auto lg:mx-0 p-1.5 rounded-full bg-white/25 border border-white/45 backdrop-blur-xl shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <Link
+                  href="/find-a-lawyer"
+                  className="flex-1 px-5 py-3 rounded-full text-left text-xs font-bold text-white hover:bg-white/15 transition-colors flex items-center justify-between"
+                >
+                  <span>{t('hero_cta_find')}</span>
+                  <span className="text-[11px] font-mono text-white/80">MOJ Verified</span>
+                </Link>
+                <Link
+                  href="/lexdraft"
+                  className="px-6 py-3 rounded-full bg-white hover:bg-slate-50 text-[#182235] font-black text-xs inline-flex items-center justify-center gap-1.5 shadow-sm transition-all shrink-0"
+                >
+                  <span>{language === 'am' ? 'ሰነድ ያዘጋጁ' : 'Draft Forms'}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#3B66B8]" />
+                </Link>
+              </div>
 
-            <div className="pt-2 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-2xl mx-auto">
-              {heroPillars.map((pillar) => {
-                const Icon = pillar.icon;
-                return (
-                  <div
-                    key={pillar.title}
-                    className="p-3 rounded-2xl bg-white/75 backdrop-blur-md border border-white/80 text-center shadow-xs space-y-1"
-                  >
-                    <Icon className="w-4 h-4 text-[#3B66B8] mx-auto" />
-                    <div className="text-xs font-black text-[#182235] leading-snug">
-                      {pillar.title}
+              <div className="pt-2 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-2xl mx-auto lg:mx-0">
+                {heroPillars.map((pillar) => {
+                  const Icon = pillar.icon;
+                  return (
+                    <div
+                      key={pillar.title}
+                      className="p-3 rounded-2xl bg-white/75 backdrop-blur-md border border-white/80 text-center shadow-xs space-y-1"
+                    >
+                      <Icon className="w-4 h-4 text-[#3B66B8] mx-auto" />
+                      <div className="text-xs font-black text-[#182235] leading-snug">
+                        {pillar.title}
+                      </div>
+                      <span className="text-[10px] text-slate-600 font-semibold block">
+                        {pillar.sub}
+                      </span>
                     </div>
-                    <span className="text-[10px] text-slate-600 font-semibold block">
-                      {pillar.sub}
-                    </span>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Dedicated Right-Side Sky Column for Lady Justice */}
+            <div
+              aria-hidden="true"
+              className="hidden lg:flex lg:col-span-5 justify-center items-center relative select-none pointer-events-none"
+            >
+              <div className="ll-parallax-justice relative flex items-center justify-center w-full max-w-[440px]">
+                <div className="ll-justice-halo absolute w-[360px] xl:w-[420px] h-[360px] xl:h-[420px] rounded-full bg-radial from-white/60 via-amber-200/30 to-transparent blur-2xl" />
+                <img
+                  src="/lady-justice.png"
+                  alt=""
+                  className="relative z-10 w-full h-auto object-contain animate-float-slow mask-radial-fade opacity-75 mix-blend-luminosity drop-shadow-[0_22px_45px_rgba(24,34,53,0.22)]"
+                />
+              </div>
             </div>
           </div>
 
