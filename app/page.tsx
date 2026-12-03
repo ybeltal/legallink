@@ -190,7 +190,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-[#F5F7FB] text-[#182235] font-sans selection:bg-[#3B66B8] selection:text-white flex flex-col">
       <Navbar />
 
-      {/* 02. Sky Azure Hero with Side-Placed Lady Justice (Zero Text Overlap) & Unfolding Workspace */}
+      {/* 02. Sky Azure Hero with Anchored Lady Justice & Unfolding Workspace */}
       <section className="relative -mt-16 sm:-mt-20 pt-28 sm:pt-36 pb-20 md:pb-28 overflow-hidden ll-sky-canvas">
         <div className="ll-parallax-cloud-left pointer-events-none absolute top-14 -left-24" aria-hidden="true">
           <div className="ll-cloud-left w-[480px] h-[220px] rounded-full bg-white/25 blur-3xl" />
@@ -210,12 +210,12 @@ export default function HomePage() {
           <img
             src="/lady-justice.png?v=2"
             alt=""
-            className="w-full h-auto object-contain animate-float-slow drop-shadow-[0_12px_28px_rgba(18,34,68,0.28)]"
+            className="w-full h-auto object-contain animate-float-slow ll-justice-bottom-fade drop-shadow-[0_12px_28px_rgba(18,34,68,0.28)]"
           />
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-12">
-          {/* Split Hero Row: Crisp Copy on Left, Sculpted Lady Justice on Right */}
+          {/* Split Hero Row: Crisp Copy on Left, Anchored Lady Justice on Right */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             <div className="ll-parallax-hero-copy lg:col-span-7 text-center lg:text-left space-y-6">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/20 text-white border border-white/35 backdrop-blur-md text-xs font-bold shadow-2xs">
@@ -267,23 +267,50 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Dedicated Right-Side Sky Column for Lady Justice */}
+            {/* Dedicated Right-Side Sky Column: Anchored Rising Behind the Workspace Card */}
             <div
               aria-hidden="true"
-              className="hidden lg:flex lg:col-span-5 justify-center items-center relative select-none pointer-events-none"
+              className="hidden lg:flex lg:col-span-5 lg:self-end lg:-mb-20 xl:-mb-24 justify-center items-end relative select-none pointer-events-none z-0"
             >
-              <div className="ll-parallax-justice relative flex items-center justify-center w-full max-w-[440px]">
-                <div className="ll-justice-halo absolute w-[360px] xl:w-[420px] h-[360px] xl:h-[420px] rounded-full bg-radial from-amber-300/15 via-white/10 to-transparent blur-3xl" />
+              <div className="ll-parallax-justice relative flex items-end justify-center w-full max-w-[470px]">
+                {/* Concentric Translucent Glass Orbit Rings */}
+                <div className="absolute bottom-14 w-[340px] xl:w-[390px] h-[340px] xl:h-[390px] rounded-full border border-white/25 bg-radial from-white/15 via-amber-200/10 to-transparent" />
+                <div className="absolute bottom-8 w-[400px] xl:w-[450px] h-[400px] xl:h-[450px] rounded-full border border-white/15 border-dashed" />
+
+                {/* Floating Frosted-Glass Trust Chips */}
+                <div className="absolute top-10 -left-4 z-20 px-3.5 py-2 rounded-2xl bg-white/20 border border-white/35 backdrop-blur-md text-white shadow-lg flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-amber-300 shrink-0" />
+                  <div className="leading-tight">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-white/80 block">
+                      MOJ Compliant
+                    </span>
+                    <strong className="text-[11px] font-black">Proc. No. 1249/2021</strong>
+                  </div>
+                </div>
+
+                <div className="absolute bottom-24 -right-3 z-20 px-3.5 py-2 rounded-2xl bg-white/20 border border-white/35 backdrop-blur-md text-white shadow-lg flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-amber-300 shrink-0" />
+                  <div className="leading-tight">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-white/80 block">
+                      Federal Gazette
+                    </span>
+                    <strong className="text-[11px] font-black">122 Federal Laws</strong>
+                  </div>
+                </div>
+
+                {/* Transparent Lady Justice Cutout with Soft Bottom Fade & Sky Blending */}
                 <img
                   src="/lady-justice.png?v=2"
                   alt=""
-                  className="relative z-10 w-full h-auto object-contain animate-float-slow opacity-95 drop-shadow-[0_26px_48px_rgba(18,34,68,0.34)]"
+                  className="relative z-10 w-full h-auto object-contain animate-float-slow ll-justice-bottom-fade opacity-95 brightness-[1.04] contrast-[0.95] saturate-[0.9] drop-shadow-[0_24px_44px_rgba(18,34,68,0.28)]"
                 />
               </div>
             </div>
           </div>
 
-          <SkyDashboardPreview />
+          <div className="relative z-20">
+            <SkyDashboardPreview />
+          </div>
         </div>
       </section>
 
