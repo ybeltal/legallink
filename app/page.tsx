@@ -31,9 +31,7 @@ import {
   useScrollTelemetry,
   RevealOnScroll,
   KineticHeadline,
-  SkyDashboardPreview,
   SpotlightCard,
-  KineticMarquee,
   InteractiveSilkHowItWorks,
   VerticalKineticWaveStack,
   RadarPulseEcosystemCTA,
@@ -190,7 +188,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-[#F5F7FB] text-[#182235] font-sans selection:bg-[#3B66B8] selection:text-white flex flex-col">
       <Navbar />
 
-      {/* 02. Sky Azure Hero with Clean Elevated Lady Justice & Unfolding Workspace */}
+      {/* 02. Sky Azure Hero with Clean Elevated Lady Justice */}
       <section className="relative -mt-16 sm:-mt-20 pt-28 sm:pt-36 pb-20 md:pb-28 overflow-hidden ll-sky-canvas">
         <div className="ll-parallax-cloud-left pointer-events-none absolute top-14 -left-24" aria-hidden="true">
           <div className="ll-cloud-left w-[480px] h-[220px] rounded-full bg-white/25 blur-3xl" />
@@ -214,7 +212,7 @@ export default function HomePage() {
           />
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           {/* Split Hero Row: Crisp Copy on Left, Clean Elevated Lady Justice on Right */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             <div className="ll-parallax-hero-copy lg:col-span-7 text-center lg:text-left space-y-6">
@@ -286,24 +284,8 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-
-          <div className="relative z-20">
-            <SkyDashboardPreview />
-          </div>
         </div>
       </section>
-
-      {/* 03. Scroll-Velocity Responsive Marquee Strip */}
-      <KineticMarquee
-        items={[
-          'Verified Ethiopian Advocates',
-          'Bilingual LexDraft Forms',
-          'Federal Legal Library',
-          'LegalTalk Audio Guides',
-          'Diaspora Legal Desk',
-          'NextGen Student Hub',
-        ]}
-      />
 
       {/* 04. Asymmetric Split Section with Scroll-Aligned 3D Consultation Card */}
       <section
