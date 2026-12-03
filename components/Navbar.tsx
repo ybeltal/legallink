@@ -211,10 +211,10 @@ export default function Navbar() {
 
   return (
     <header
-      className={`sticky top-0 z-50 transition-all duration-300 ${
+      className={`sticky top-0 z-50 transition-all duration-300 bg-transparent backdrop-blur-md ${
         isHomeTop
-          ? 'bg-transparent border-b border-white/15 text-white'
-          : 'bg-white/95 backdrop-blur-xl border-b border-slate-200/80 text-[#182235] shadow-2xs'
+          ? 'border-b border-white/15 text-white'
+          : 'border-b border-slate-200/30 text-[#182235]'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -232,7 +232,7 @@ export default function Navbar() {
 
           <nav
             className={`hidden md:flex items-center gap-5 lg:gap-7 text-xs font-bold transition-colors ${
-              isHomeTop ? 'text-white/90' : 'text-slate-600'
+              isHomeTop ? 'text-white/90' : 'text-slate-700'
             }`}
           >
             {primaryLinks.map((link) => {
@@ -272,7 +272,7 @@ export default function Navbar() {
                 <span>{language === 'am' ? 'ተጨማሪ' : 'More'}</span>
                 <ChevronDown
                   className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                    isHomeTop ? 'text-white/80' : 'text-slate-500'
+                    isHomeTop ? 'text-white/80' : 'text-slate-600'
                   } ${moreDropdownOpen ? 'rotate-180' : ''}`}
                 />
               </button>
@@ -328,7 +328,7 @@ export default function Navbar() {
               className={`flex items-center rounded-full p-1 border text-xs font-bold transition-colors ${
                 isHomeTop
                   ? 'bg-white/15 border-white/25 backdrop-blur-md'
-                  : 'bg-slate-100 border-slate-200'
+                  : 'bg-white/60 border-slate-200/80 backdrop-blur-md'
               }`}
             >
               <button
@@ -367,7 +367,7 @@ export default function Navbar() {
                   className={`px-3.5 py-2 rounded-full border text-xs font-bold flex items-center gap-2 cursor-pointer transition-all ${
                     isHomeTop
                       ? 'bg-white/20 hover:bg-white/30 border-white/30 text-white backdrop-blur-md'
-                      : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-[#182235]'
+                      : 'bg-white/60 hover:bg-white/80 border-slate-200/80 text-[#182235] backdrop-blur-md'
                   }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-emerald-400" />
@@ -454,7 +454,7 @@ export default function Navbar() {
               className={`px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer border ${
                 isHomeTop
                   ? 'bg-white/20 border-white/30 text-white'
-                  : 'bg-slate-100 border-slate-200 text-[#182235]'
+                  : 'bg-white/60 border-slate-200/80 text-[#182235] backdrop-blur-md'
               }`}
             >
               {language === 'en' ? 'አማ' : 'EN'}
