@@ -1,10 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import {
-  useScrollTelemetry,
-  KineticHeadline,
-} from '@/components/MotionPrimitives';
+import { useScrollTelemetry } from '@/components/MotionPrimitives';
 import { useLanguage } from '@/context/LanguageContext';
 
 export function ScrollTelemetryTrigger() {
@@ -25,7 +22,36 @@ export function TKey({ k }: { k: string }) {
 
 export function HeroKineticTitle() {
   const { t } = useLanguage();
-  return <KineticHeadline primaryText={t('hero_title_1')} accentText={t('hero_title_2')} />;
+  const primaryWords = t('hero_title_1').trim().split(/\s+/).filter(Boolean);
+  const accentWords = t('hero_title_2').trim().split(/\s+/).filter(Boolean);
+
+  return (
+    <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.08] text-white drop-shadow-2xs">
+      <span className="inline-flex flex-wrap justify-center lg:justify-start gap-x-3 gap-y-1">
+        {primaryWords.map((word, idx) => (
+          <span
+            key={`p-${idx}`}
+            className="ll-word-reveal"
+            style={{ animationDelay: `${idx * 70}ms` }}
+          >
+            {word}
+          </span>
+        ))}
+      </span>
+      <br />
+      <span className="inline-flex flex-wrap justify-center lg:justify-start gap-x-3 gap-y-1 text-amber-300">
+        {accentWords.map((word, idx) => (
+          <span
+            key={`a-${idx}`}
+            className="ll-word-reveal"
+            style={{ animationDelay: `${(primaryWords.length + idx) * 70}ms` }}
+          >
+            {word}
+          </span>
+        ))}
+      </span>
+    </h1>
+  );
 }
 
 export function SafeGuideImage({
