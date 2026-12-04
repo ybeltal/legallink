@@ -1,4 +1,5 @@
-﻿import Link from 'next/link';
+﻿import { Suspense } from 'react';
+import Link from 'next/link';
 import {
   ArrowRight, ShieldCheck, Star, Sparkles, Building2, Users,
   Home as HomeIcon, Briefcase, Scale, Globe, CheckCircle2, Lock,
@@ -28,7 +29,7 @@ const ICONS = {
   file: FileText, book: BookOpen, languages: Languages, lock: Lock,
 } as const;
 
-export default async function HomePage() {
+async function HomeContent() {
   const { featuredLawyers, featuredGuides } = await getHomePageData();
 
   return (
@@ -365,5 +366,13 @@ export default async function HomePage() {
 
       <Footer />
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#F5F7FB]" />}>
+      <HomeContent />
+    </Suspense>
   );
 }
